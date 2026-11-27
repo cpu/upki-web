@@ -1,0 +1,17 @@
+[package]
+name = "upki-web-extra"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Fetches the optional extra data the upki-web landing page can use"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+upki-web = { path = ".." }
+ureq = "3"

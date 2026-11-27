@@ -1,0 +1,46 @@
+[workspace]
+members = ["extra"]
+
+# What the page and the tool beside it share, so that the two cannot drift apart.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/cpu/upki-web"
+
+[package]
+name = "upki-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "A landing page for upki revocation mirrors"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.23"
+clubcard-crlite = { version = "0.6.2", default-features = false, features = ["sha2"] }
+hex = { version = "0.4", features = ["serde"] }
+rustls-pki-types = "1.13"
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+time = { version = "0.3", default-features = false, features = ["parsing"] }
+x509-parser = "0.18"
+
+[dev-dependencies]
+clubcard = { version = "0.3.4", features = ["builder"] }
+clubcard-crlite = { version = "0.6.2", default-features = false, features = ["builder"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

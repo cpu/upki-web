@@ -1,0 +1,51 @@
+name: ci
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # What `just check` does on a contributor's machine, with the toolchain the flake pins, and
+  # then the two packages a deployment installs.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@v32
+
+      - name: Format, lint, test and build
+        run: nix develop --command just check
+
+      - name: Build the packages
+        run: nix build .#site .#upki-web-extra
+
+  # The oldest Rust the crates say they build with: `rust-version` in Cargo.toml.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install MSRV toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88"
+          targets: wasm32-unknown-unknown
+
+      - name: Check MSRV
+        run: |
+          cargo check --locked --workspace --all-targets
+          cargo check --locked --target wasm32-unknown-unknown

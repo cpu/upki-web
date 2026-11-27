@@ -1,0 +1,11 @@
+/target/
+/result
+/.direnv/
+/.envrc
+
+# Built by `just build`.
+/site/upki-web/upki_web.wasm
+# Fetched by `just extra`.
+/site/upki-web/extra/
+# A local copy of a mirror, from `just fetch-mirror`.
+/mirror/

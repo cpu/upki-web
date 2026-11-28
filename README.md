@@ -24,7 +24,6 @@ for the checks.
 | `just check` | format check, clippy, tests and a release build |
 | `just smoke` | runs the built core through the page's loader and fetch code, in Node |
 | `just fetch-mirror [--url URL]` | brings `./mirror` up to date, from <https://upki.revoked.ca/revocation/> unless told otherwise |
-| `just sample-certs [KIND]` | prints a `revoked` or `not-revoked` certificate to paste into the page's check |
 | `just install DIR [MIRROR]` | installs the page into a web root |
 
 ## Deploying
@@ -60,23 +59,26 @@ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font
 ## Extra data
 
 Clubcard files name CT logs and issuers only by hash. The page takes names from the site if
-it has them:
+it has them, and example certificates for its check:
 
 | | From the site | Otherwise |
 | --- | --- | --- |
 | CT log names, operators and states | `upki-web/extra/ct-log-list.json` | fetched from Google by each visitor |
 | Issuer names | `upki-web/extra/issuers.json` | issuers are shown by hash |
+| A revoked example and one that is not | `upki-web/extra/example-revoked.pem`, `example-not-revoked.pem` | no example is offered |
 
-`upki-web-extra` (in `extra/`, or `nix build .#upki-web-extra`) writes both, and is meant to
-run from a timer:
+`upki-web-extra` (in `extra/`, or `nix build .#upki-web-extra`) writes them all, and is meant
+to run from a timer:
 
 ```console
 upki-web-extra /srv/upki/revocation /srv/upki/upki-web/extra
 ```
 
 It fetches Google's CT log list on every run (120 kB), and CCADB's 21 MB report of CA
-certificates only when the mirror covers an issuer it has no name for yet. It reads the
-mirror's files and writes none of them.
+certificates only when the mirror covers an issuer it has no name for yet. For the examples
+it asks CAs' test websites for the certificates they serve and runs the page's check on each
+against the mirror's files. An example file exists only while the mirror gives the answer it
+is an example of. The tool reads the mirror's files and writes none of them.
 
 ## How it works
 

@@ -9,9 +9,18 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
+# As ureq builds it, so that both speak TLS with the one library.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 upki-web = { path = ".." }
 ureq = "3"
+webpki-roots = "1"
+
+[dev-dependencies]
+clubcard = { version = "0.3.4", features = ["builder"] }
+clubcard-crlite = { version = "0.6.2", default-features = false, features = ["builder"] }
+sha2 = "0.10"

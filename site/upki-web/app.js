@@ -1616,6 +1616,38 @@ function setUpCheck() {
     event.preventDefault();
     checkChain(input.value);
   });
+
+  // The site may keep certificates to try this with. They are asked for last of all, and a
+  // button for one only fills it in: the check, which downloads files, stays a step of its own.
+  state.mirror.loadExamples().then(() => {
+    const { examples } = state.mirror;
+    const buttons = Object.keys(examples).map((kind) => [
+      " ",
+      h(
+        "button",
+        {
+          type: "button",
+          onclick: () => {
+            input.value = examples[kind];
+            // What was checked before is not what the box now holds.
+            clearCheck();
+          },
+        },
+        VERDICT_TITLE[kind][1],
+      ),
+    ]);
+    fill("check-examples", buttons.length > 0 && h("p", {}, "Or load an example:", buttons));
+  });
+}
+
+/** Forgets the last check and takes down what it showed. */
+function clearCheck() {
+  const view = state.check;
+  view.run?.controller.abort();
+  view.run = null;
+  view.parsed = null;
+  renderChain();
+  renderCheckResult();
 }
 
 /** Reads the supplied certificates, shows what the check will consult, and runs it. */

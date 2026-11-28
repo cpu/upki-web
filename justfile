@@ -39,10 +39,10 @@ smoke port="8089": build
 # Bring ./mirror up to date with a mirror to develop against: `--url URL` for one other than the default
 fetch-mirror *args:
     python3 scripts/fetch_mirror.py --out mirror {{args}}
-    # The names are optional, so a source of them being down does not fail the copy.
+    # The extra data is optional, so a source of it being down does not fail the copy.
     -just extra
 
-# Fetch the optional extra data the page can use (CT log and issuer names) for ./mirror
+# Fetch the optional extra data the page can use (CT log names, issuer names, example certificates) for ./mirror
 extra:
     cargo run --quiet --package upki-web-extra -- mirror site/upki-web/extra
 
@@ -50,11 +50,6 @@ extra:
 dev port="8080": build
     @test -f mirror/manifest.json || just fetch-mirror
     python3 scripts/serve.py --port {{port}}
-
-# Print PEM to paste into "Check certificate revocation": pass revoked or not-revoked, or neither for both
-sample-certs *kind: build
-    @test -f mirror/manifest.json || just fetch-mirror >&2
-    @node scripts/sample_certs.mjs {{kind}}
 
 # Install the page into a web root, whose mirror directory is at `mirror` relative to it
 install dir mirror="revocation/": build

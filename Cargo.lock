@@ -824,12 +824,18 @@ dependencies = [
 name = "upki-web-extra"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "clap",
+ "clubcard",
+ "clubcard-crlite",
  "csv",
+ "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "upki-web",
  "ureq",
+ "webpki-roots",
 ]
 
 [[package]]

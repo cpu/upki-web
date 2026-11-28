@@ -31,6 +31,13 @@ const LOG_LIST = {
  */
 const ISSUER_NAMES = "issuers.json";
 
+/**
+ * Certificates to try the check with, by the verdict each is an example of: a certificate and
+ * its issuer, as PEM. The site keeps one only while its mirror gives that verdict for it, so
+ * a site may have both, one or neither.
+ */
+const EXAMPLES = { revoked: "example-revoked.pem", not_revoked: "example-not-revoked.pem" };
+
 export class Mirror {
   /**
    * @param {(op: string, params?: object, blob?: Uint8Array) => any} core
@@ -60,6 +67,8 @@ export class Mirror {
     this.issuerNames = { names: null, error: null };
     /** Settles once the mirror's issuer names have been read, or found to be absent. */
     this.issuerNamesReady = null;
+    /** The site's example certificates as PEM text, by the verdict each is an example of. */
+    this.examples = {};
     /** Why a file's head could not be fetched or read, by filename. */
     this.headFailures = new Map();
     /** Reads of files' per-issuer indexes, under way or done, by filename. */
@@ -223,6 +232,28 @@ export class Mirror {
       }
     })();
     return this.issuerNamesReady;
+  }
+
+  /**
+   * Loads the site's example certificates, if it keeps any. Never rejects: an example that is
+   * absent or unreadable is one the page does not offer.
+   */
+  async loadExamples() {
+    const load = async (file) => {
+      const response = await fetch(new URL(file, this.extra));
+      if (!response.ok) return null;
+      const pem = await response.text();
+      // A host may answer for a missing file with a page of its own. An example is only what
+      // the core can draw check inputs from.
+      const { chain } = this.core("parse_chain", {}, new TextEncoder().encode(pem));
+      return chain.input ? pem : null;
+    };
+    const examples = {};
+    for (const [verdict, file] of Object.entries(EXAMPLES)) {
+      const pem = await load(file).catch(() => null);
+      if (pem !== null) examples[verdict] = pem;
+    }
+    this.examples = examples;
   }
 
   overview() {

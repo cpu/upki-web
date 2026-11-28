@@ -43,6 +43,29 @@ const { names, error: namesError } = mirror.issuerNames;
 assert.equal(namesError, null);
 console.log(names ? `${names.issuers} issuer names from the site` : "no issuer names on this site");
 
+// Example certificates are optional as well. Where the site keeps them, the mirror gives each
+// the verdict it is an example of, by the steps the page's check takes.
+await mirror.loadExamples();
+for (const [wanted, pem] of Object.entries(mirror.examples)) {
+  const { chain, plan } = core("parse_chain", {}, new TextEncoder().encode(pem));
+  const statuses = [];
+  for (const index of plan.files) {
+    const { filename } = mirror.files[index];
+    const bytes = await mirror.fetchFile(filename);
+    statuses.push(core("query_filter", { filename, input: chain.input }, bytes).status);
+    // A revocation in any file is final, as on the page.
+    if (statuses.at(-1) === "revoked") break;
+  }
+  const { verdict } = core("aggregate", { statuses });
+  assert.equal(verdict, wanted, `the mirror answers for the site's ${wanted} example as labelled`);
+}
+const examples = Object.keys(mirror.examples);
+console.log(
+  examples.length > 0
+    ? `examples the mirror answers for as labelled: ${examples.join(", ")}`
+    : "no example certificates on this site",
+);
+
 // Errors from the core arrive as exceptions, and leave it usable.
 assert.throws(() => core("no_such_operation"), /unknown operation/);
 assert.throws(() => core("parse_chain", {}, new TextEncoder().encode("not PEM")), /no certificates/);

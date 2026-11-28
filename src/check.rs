@@ -19,7 +19,7 @@ use rustls_pki_types::CertificateDer;
 use rustls_pki_types::pem::PemObject;
 use serde::{Deserialize, Serialize};
 use webpki::EndEntityCert;
-use x509_parser::extensions::GeneralName;
+use x509_parser::extensions::{DistributionPointName, GeneralName, ParsedExtension};
 use x509_parser::prelude::{FromDer, X509Certificate};
 
 use crate::Error;
@@ -59,6 +59,9 @@ struct CertificateSummary {
     spki_sha256: Id32,
     /// Whether its basic constraints make it a CA certificate.
     ca: bool,
+    /// Where its CA publishes the CRL that would list it, in the certificate's own words: the
+    /// URLs among its CRL distribution points. A check here never fetches them.
+    crl_urls: Vec<String>,
 }
 
 /// An issuer known by its name and key, without its certificate.
@@ -157,6 +160,23 @@ impl CertificateSummary {
                 _ => None,
             })
             .collect();
+        let crl_urls = cert
+            .iter_extensions()
+            .filter_map(|extension| match extension.parsed_extension() {
+                ParsedExtension::CRLDistributionPoints(points) => Some(&points.points),
+                _ => None,
+            })
+            .flatten()
+            .filter_map(|point| match &point.distribution_point {
+                Some(DistributionPointName::FullName(names)) => Some(names),
+                _ => None,
+            })
+            .flatten()
+            .filter_map(|name| match name {
+                GeneralName::URI(uri) => Some(uri.to_string()),
+                _ => None,
+            })
+            .collect();
         let ms = |seconds: i64| Ms(u64::try_from(seconds).unwrap_or(0).saturating_mul(1000));
         Ok(Self {
             subject: cert.subject().to_string(),
@@ -168,6 +188,7 @@ impl CertificateSummary {
             sha256: Id32::sha256(der),
             spki_sha256: Id32::sha256(cert.public_key().raw),
             ca: cert.is_ca(),
+            crl_urls,
         })
     }
 }
@@ -560,6 +581,23 @@ pub(crate) mod tests {
             // A certificate is logged around the time its validity begins.
             assert!(sct.timestamp_ms.since(leaf.not_before_ms).abs() < 86_400_000);
         }
+    }
+
+    #[test]
+    fn says_where_a_certificates_crl_is_published() {
+        let chain = Chain::parse(CHAIN, None).unwrap();
+        let urls = |index: usize| chain.certificates[index].crl_urls.as_slice();
+        assert_eq!(
+            urls(0),
+            ["http://c.cf-i.ssl.com/ae801ed1c55bb579d79208b0d772acfb8cc3a208.crl"]
+        );
+        // The issuer's is where its own issuer would list it, which is another list.
+        assert_eq!(urls(1), ["http://crls.ssl.com/SSL.com-TLS-T-ECC-R2.crl"]);
+
+        // Not every certificate names one.
+        let private = include_bytes!("../tests/data/private-chain.pem");
+        let private = Chain::parse(private, None).unwrap();
+        assert!(private.certificates[0].crl_urls.is_empty());
     }
 
     #[test]

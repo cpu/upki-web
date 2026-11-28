@@ -1703,6 +1703,14 @@ function renderChain() {
         [time(certificate.not_before_ms), certificate.not_before_ms > now ? " (not yet valid)" : ""],
       ],
       ["Not After", [time(certificate.not_after_ms), certificate.not_after_ms < now ? " (expired)" : ""]],
+      // Where the CA would list the certificate being checked, for anyone who wants to compare.
+      // An issuer certificate names its own issuer's list, which has no bearing on the check.
+      [
+        "CRL Distribution Points",
+        index === 0 && certificate.crl_urls.length > 0
+          ? certificate.crl_urls.map((url, at) => [at > 0 && h("br"), webLink(url)])
+          : null,
+      ],
       ["Certificate SHA-256 Fingerprint (DER)", h("code", {}, certificate.sha256)],
       [
         "SubjectPublicKeyInfo SHA-256 (DER)",

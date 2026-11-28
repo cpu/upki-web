@@ -58,6 +58,13 @@ for (const [wanted, pem] of Object.entries(mirror.examples)) {
   }
   const { verdict } = core("aggregate", { statuses });
   assert.equal(verdict, wanted, `the mirror answers for the site's ${wanted} example as labelled`);
+
+  // A site that names its issuers checks the certificate alone under the same issuer key as
+  // its certificate gives. A site that does not needs the certificate.
+  const leaf = pem.slice(0, pem.indexOf("-----END CERTIFICATE-----") + 25);
+  const alone = core("parse_chain", {}, new TextEncoder().encode(leaf)).chain;
+  assert.deepEqual(alone.input, names ? chain.input : null, "a certificate alone finds its issuer by name");
+  assert.equal(alone.named_issuer?.spki_sha256, names ? chain.input.issuer_spki_hash : undefined);
 }
 const examples = Object.keys(mirror.examples);
 console.log(

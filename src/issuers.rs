@@ -110,6 +110,16 @@ impl IssuerNames {
     pub(crate) fn subject(&self, id: &Id32) -> Option<&str> {
         self.issuers.get(id).map(|name| name.subject.as_str())
     }
+
+    /// The issuers whose certificates are in the name of `subject`. Nearly every name is one
+    /// issuer's own, but a CA can give a new key the name of an old one.
+    pub(crate) fn named(&self, subject: &str) -> Vec<Id32> {
+        let named = self
+            .issuers
+            .iter()
+            .filter(|(_, name)| name.subject == subject);
+        named.map(|(id, _)| *id).collect()
+    }
 }
 
 /// The issuers that a mirror's filter files have data for.
@@ -172,6 +182,10 @@ mod tests {
         assert!(subject.contains("CN="));
         assert_eq!(names.subject(&id), Some(subject.as_str()));
         assert_eq!(names.subject(&Id32([0; 32])), None);
+
+        // And the other way about, which is how a certificate finds its issuer's key.
+        assert_eq!(names.named(&subject), [id]);
+        assert_eq!(names.named("CN=Nobody"), []);
     }
 
     #[test]

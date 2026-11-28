@@ -27,7 +27,8 @@ const LOG_LIST = {
 /**
  * Names for the issuers that filter files identify only by a hash. They are worked out from
  * some 20 MB of CA certificates, which is no job for a page, so they come from the site or
- * not at all.
+ * not at all. They are also what lets a certificate be checked without its issuer's: the core
+ * finds the issuer's key by the name the certificate gives.
  */
 const ISSUER_NAMES = "issuers.json";
 

@@ -1710,6 +1710,20 @@ function renderChain() {
       ],
     ]),
   ]);
+  // With no issuer certificate to go by, the check takes the issuer's key from the mirror's
+  // issuer names. Its name and that key are all there is to show of it. How far such a match
+  // can be relied on is said once, above the form, so here the page only says it was made.
+  const issuer = chain.named_issuer;
+  if (issuer) {
+    certificates.push([
+      h("h4", {}, "Issuer"),
+      dl([
+        ["Subject Distinguished Name", issuer.subject],
+        ["SubjectPublicKeyInfo SHA-256 (DER)", h("code", {}, issuer.spki_sha256)],
+      ]),
+      h("p", {}, "Issuer automatically selected by the leaf's issuer distinguished name."),
+    ]);
+  }
 
   if (!chain.input) return fill("check-chain", h("h3", {}, "Certificate inputs"), certificates);
 

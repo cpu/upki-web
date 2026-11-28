@@ -60,14 +60,17 @@
           <a href="https://github.com/rustls/upki#revocation">CLI, C, OpenSSL or rustls interfaces</a>.
         </p>
         <p>
-          Paste a leaf certificate followed by its issuer certificate, both PEM-encoded.<br />
+          Paste a leaf certificate, PEM-encoded, optionally followed by its issuer certificate.<br />
           Revocation checks are performed in-browser against this mirror's clubcard files, and not transmitted
           to a remote server.<br />
-          No path is built and no signature is verified: the issuer is matched to the leaf by name alone.
+          No path is built and no signature is verified. The issuer is matched to the leaf by subject name
+          alone, whether its certificate is given or it is looked up among this mirror's issuers.
         </p>
         <form id="check-form">
           <p>
-            <label for="check-pem">Leaf certificate and issuer certificate (PEM)</label><br />
+            <label for="check-pem"
+              >Leaf certificate, optionally followed by its issuer certificate (PEM)</label
+            ><br />
             <textarea id="check-pem" rows="6" cols="72" spellcheck="false" autocomplete="off"></textarea>
           </p>
           <div id="check-examples"></div>

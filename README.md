@@ -64,7 +64,7 @@ it has them, and example certificates for its check:
 | | From the site | Otherwise |
 | --- | --- | --- |
 | CT log names, operators and states | `upki-web/extra/ct-log-list.json` | fetched from Google by each visitor |
-| Issuer names | `upki-web/extra/issuers.json` | issuers are shown by hash |
+| Issuer names | `upki-web/extra/issuers.json` | issuers are shown by hash, and a check needs the issuer's certificate |
 | A revoked example and one that is not | `upki-web/extra/example-revoked.pem`, `example-not-revoked.pem` | no example is offered |
 
 `upki-web-extra` (in `extra/`, or `nix build .#upki-web-extra`) writes them all, and is meant

@@ -312,6 +312,7 @@ function collapseAll(open, redraw) {
     "button",
     {
       type: "button",
+      class: "quiet",
       disabled: open.size === 0,
       onclick: () => {
         open.clear();
@@ -606,38 +607,42 @@ function renderCoverageSelection() {
   const { log, segment } = selection;
   const [index, from, to] = segment;
   const first = log.segments[0] === segment;
-  const watermark = files[index].head?.watermark_ms;
+  // What the lit blocks and the line mean is said once, in the section's "How to read this".
   fill(
     "coverage-selection",
     h(
       "p",
-      {},
-      `File ${index + 1} of ${files.length}, `,
-      fileLink(index),
-      first
-        ? [
-            ", was the first to cover ",
-            logLink(log),
-            ", ",
-            from === 0 ? "from the beginning" : ["from ", time(from)],
-            " up to ",
-            time(to),
-            ".",
-          ]
-        : [
-            ", extended coverage of ",
-            logLink(log),
-            " from ",
-            time(from),
-            " to ",
-            time(to),
-            ` (${duration(to - from)}).`,
-          ],
-      " ",
+      { class: "actions" },
+      h(
+        "span",
+        {},
+        `File ${index + 1} of ${files.length}, `,
+        fileLink(index),
+        first
+          ? [
+              ", was the first to cover ",
+              logLink(log),
+              ", ",
+              from === 0 ? "from the beginning" : ["from ", time(from)],
+              " up to ",
+              time(to),
+              ".",
+            ]
+          : [
+              ", extended coverage of ",
+              logLink(log),
+              " from ",
+              time(from),
+              " to ",
+              time(to),
+              ` (${duration(to - from)}).`,
+            ],
+      ),
       h(
         "button",
         {
           type: "button",
+          class: "quiet",
           onclick: () => {
             state.coverage.selection = null;
             renderCoverage();
@@ -645,18 +650,6 @@ function renderCoverageSelection() {
         },
         "Clear",
       ),
-    ),
-    h(
-      "p",
-      { class: "note" },
-      "The lit blocks are the coverage this file added to each log.",
-      watermark
-        ? [
-            " The line marks the newest SCT timestamp it covers in any log (",
-            time(watermark),
-            "). Each log's block ends before the line by that log's maximum merge delay: a day before it for a log with a 24 hour MMD.",
-          ]
-        : "",
     ),
   );
 }
@@ -1352,19 +1345,24 @@ function fileChanges(file) {
 
   return [
     h("h4", {}, "Changes from the previous file, ", fileLink(previous.index)),
-    h(
-      "p",
-      {},
-      "An issuer is enrolled in a clubcard file when the file can answer for its certificates. ",
-      "Issuers with no revocations in a delta stay enrolled, with nothing encoded, so that their certificates still check as not revoked. ",
-      "An issuer leaves once it has no unexpired certificates left, or its own CA certificate expires or is revoked.",
-    ),
     dl([
       ["CT logs added since the previous file", file.head ? logs(file.head.logs_added) : null],
       ["CT logs removed since the previous file", file.head ? logs(file.head.logs_removed) : null],
       ["Issuers newly enrolled since the previous file (SPKI SHA-256)", issuers(changes?.added)],
       ["Issuers no longer enrolled since the previous file (SPKI SHA-256)", issuers(changes?.removed)],
     ]),
+    disclosure(
+      `changes-help/${file.filename}`,
+      { class: "help" },
+      "How to read this",
+      h(
+        "p",
+        {},
+        "An issuer is enrolled in a clubcard file when the file can answer for its certificates. ",
+        "Issuers with no revocations in a delta stay enrolled, with nothing encoded, so that their certificates still check as not revoked. ",
+        "An issuer leaves once it has no unexpired certificates left, or its own CA certificate expires or is revoked.",
+      ),
+    ),
   ];
 }
 
@@ -1393,6 +1391,10 @@ async function inspectFile(file) {
   }
   renderFiles();
 }
+
+/** What an issuer's rank is, for whoever points at the heading of a column of them. */
+const RANK_HINT =
+  "How many of the approximate filter's bit columns the issuer's block reads. A higher rank means a smaller share of the issuer's certificates is revoked (unrevoked, for an inverted issuer).";
 
 function inspectionView(file, inspection) {
   if (inspection.error) return h("p", {}, `This file could not be inspected: ${inspection.error}`);
@@ -1462,6 +1464,7 @@ function inspectionView(file, inspection) {
         key: "rank",
         title: "Rank",
         numeric: true,
+        hint: RANK_HINT,
         value: (block) => block.rank,
         cell: (block) => block.rank,
       },
@@ -1469,6 +1472,7 @@ function inspectionView(file, inspection) {
         key: "exceptions",
         title: "Exceptions",
         numeric: true,
+        hint: "Serials the exact filter failed to encode. The file stores them verbatim in the issuer index and checks them by comparison.",
         value: (block) => block.exceptions,
         cell: (block) => block.exceptions,
       },
@@ -1476,6 +1480,7 @@ function inspectionView(file, inspection) {
         key: "bits",
         title: "Filter bits",
         numeric: true,
+        hint: "How many bits of the approximate and exact filters encode this issuer's serials.",
         value: (block) => block.bits,
         cell: (block) => block.bits.toLocaleString("en"),
       },
@@ -1545,7 +1550,14 @@ function inspectionView(file, inspection) {
     h("h4", {}, "Issuers by approximate filter rank"),
     table({
       columns: [
-        { key: "rank", title: "Rank", numeric: true, value: ([rank]) => rank, cell: ([rank]) => rank },
+        {
+          key: "rank",
+          title: "Rank",
+          numeric: true,
+          hint: RANK_HINT,
+          value: ([rank]) => rank,
+          cell: ([rank]) => rank,
+        },
         {
           key: "issuers",
           title: "Issuers",
@@ -1621,12 +1633,12 @@ function setUpCheck() {
   // button for one only fills it in: the check, which downloads files, stays a step of its own.
   state.mirror.loadExamples().then(() => {
     const { examples } = state.mirror;
-    const buttons = Object.keys(examples).map((kind) => [
-      " ",
+    const buttons = Object.keys(examples).map((kind) =>
       h(
         "button",
         {
           type: "button",
+          class: "quiet",
           onclick: () => {
             input.value = examples[kind];
             // What was checked before is not what the box now holds.
@@ -1635,8 +1647,8 @@ function setUpCheck() {
         },
         VERDICT_TITLE[kind][1],
       ),
-    ]);
-    fill("check-examples", buttons.length > 0 && h("p", {}, "Or load an example:", buttons));
+    );
+    fill("check-examples", buttons.length > 0 && ["Or load an example:", buttons]);
   });
 }
 
@@ -1759,32 +1771,36 @@ function renderChain() {
     );
   });
 
-  const total = state.overview.files.length;
+  // One file can cover several of the SCTs, so the files are counted once each: fewer, often,
+  // than the table's rows add up to. Which of them get queried is for the result to say.
+  const covering = plan.files.length;
   const planned =
-    plan.files.length > 0
-      ? `The check queries every clubcard file that covers one of these SCTs: ${plan.files.length} of this mirror's ${total} (${bytes(plan.total_bytes)}).`
-      : `None of this mirror's ${count(total, "clubcard file")} covers any of these SCTs.`;
+    covering > 0
+      ? `This mirror holds ${covering === 1 ? "1 clubcard file" : `${covering} distinct clubcard files`} ` +
+        `(${bytes(plan.total_bytes)}) that ${covering === 1 ? "covers" : "cover"} at least one of this certificate's SCTs.`
+      : `None of this mirror's ${count(state.overview.files.length, "clubcard file")} covers any of these SCTs.`;
 
   fill(
     "check-chain",
     h("h3", {}, "Certificate inputs"),
     certificates,
-    h("h3", {}, "Derived UPKI Revocation Check Inputs"),
+    h("h4", {}, "Derived UPKI Revocation Check Inputs"),
     dl([
       ["Leaf Serial Number (hex)", h("code", {}, chain.input.serial)],
       ["Issuer SubjectPublicKeyInfo SHA-256", h("code", {}, chain.input.issuer_spki_hash)],
     ]),
-    // Said in a paragraph rather than a caption, which would scroll sideways with the table.
     scts.length > 0 && [
+      h("h4", { id: "check-scts" }, "Leaf Certificate SCTs"),
+      // Said in a paragraph rather than a caption, which would scroll sideways with the table.
       h(
         "p",
-        { id: "check-scts", class: "caption" },
-        "SCTs embedded in the leaf certificate. Their log IDs and timestamps decide which clubcard files cover it.",
+        { id: "check-scts-note", class: "caption" },
+        "Each SCT's log ID and timestamp decide which clubcard files cover the certificate.",
       ),
       scroller(
         h(
           "table",
-          { "aria-labelledby": "check-scts" },
+          { "aria-labelledby": "check-scts", "aria-describedby": "check-scts-note" },
           h(
             "thead",
             {},
@@ -1874,13 +1890,17 @@ function renderCheckResult() {
       h("td", {}, h("span", { class: `answer ${answer.status}` }, ANSWER[answer.status])),
     ),
   );
-  const summary = tally(run.answers, (answer) => ANSWER[answer.status])
-    .map(([text, n]) => `${n} ${text}`)
-    .join(", ");
+  // What the files said: in a word where they agree, and otherwise how many said each thing.
+  const said = tally(run.answers, (answer) => ANSWER[answer.status]);
+  const summary = said.length === 1 ? said[0][0] : said.map(([text, n]) => `${n} ${text}`).join(", ");
   const answers = h(
     "details",
     { open: run.answers.length <= 12 },
-    h("summary", {}, `Clubcard results from ${count(run.answers.length, "file")}: ${summary}`),
+    h(
+      "summary",
+      {},
+      `Clubcard results from checking ${count(run.answers.length, "covering file")}: ${summary}`,
+    ),
     scroller(
       h(
         "table",
@@ -1989,22 +2009,23 @@ function renderUse() {
       h("code", {}, "fetch-url"),
       " in its configuration file:",
     ),
-    h("pre", {}, h("code", {}, config)),
-    // Clipboard access exists only in secure contexts, which a mirror on plain HTTP is not.
-    navigator.clipboard &&
-      h(
-        "p",
-        {},
+    h(
+      "div",
+      { class: "snippet" },
+      h("pre", {}, h("code", {}, config)),
+      // Clipboard access exists only in secure contexts, which a mirror on plain HTTP is not.
+      navigator.clipboard &&
         h(
           "button",
           {
             type: "button",
+            class: "quiet",
             onclick: (event) =>
               navigator.clipboard.writeText(config).then(() => (event.target.textContent = "Copied")),
           },
           "Copy",
         ),
-      ),
+    ),
     h(
       "p",
       {},

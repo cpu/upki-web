@@ -442,6 +442,44 @@ button[aria-pressed="true"]:hover {
   text-shadow: none;
   text-decoration: none;
 }
+/*
+ * A lit button is what a section is for: check, count, download. A lesser one, which only tidies
+ * or fills in what it sits beside, is an outline, as a choice not taken is.
+ */
+button.quiet {
+  background: none;
+  color: var(--ink);
+  text-shadow: inherit;
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+button.quiet:hover {
+  background: none;
+  color: var(--hi);
+  box-shadow: inset 0 0 0 1px var(--hi);
+}
+button.quiet:disabled {
+  color: var(--dim);
+  box-shadow: none;
+}
+/* A line of controls: what the line is for at its left, lesser actions at its far end. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25lh 2ch;
+}
+/* Something to copy, with the button that copies it at its top corner where there is room. */
+.snippet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.25lh 2ch;
+  margin: 0.5lh 0;
+}
+.snippet pre {
+  margin: 0;
+}
 .phosphor {
   margin-top: 1lh;
   padding-top: 0.5lh;
@@ -502,6 +540,29 @@ textarea:focus {
   opacity: 1;
 }
 label {
+  color: var(--dim);
+}
+/*
+ * The check's form: what to paste, the box for it, and a line of buttons. It is as wide as what
+ * it says to paste, and the box and the buttons run its width.
+ */
+#check-form {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.5lh 0;
+}
+#check-form > label {
+  display: block;
+  color: inherit;
+}
+#check-form textarea {
+  width: 100%;
+}
+#check-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25lh 1ch;
   color: var(--dim);
 }
 input[type="checkbox"] {
@@ -970,33 +1031,16 @@ tr.arrived > td {
   bottom: 0;
   z-index: 3;
   margin: 0 calc(-1 * var(--gutter));
-  padding: 0 var(--gutter);
+  padding: 0.25lh var(--gutter);
   background: var(--bg);
   border-top: 1px solid var(--dim);
 }
-#coverage-selection > :first-child {
-  margin-bottom: 0;
+#coverage-selection p {
+  margin: 0;
 }
-#coverage-selection > .note {
-  margin-top: 0;
-}
-/* A small screen has no room to keep all of that in sight: only what was picked stays. */
-@media (max-width: 640px), (max-height: 500px) {
-  #coverage-selection {
-    display: contents;
-  }
-  #coverage-selection > :first-child {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    margin: 0 calc(-1 * var(--gutter));
-    padding: 0.25lh var(--gutter);
-    background: var(--bg);
-    border-top: 1px solid var(--dim);
-  }
-  #coverage-selection > .note {
-    margin-top: 0.25lh;
-  }
+/* The button that clears it keeps to the end of the first line, however far the rest runs. */
+#coverage-selection .actions {
+  flex-wrap: nowrap;
 }
 .coverage {
   display: block;

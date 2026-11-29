@@ -59,25 +59,38 @@
           <strong>For testing purposes only.</strong> Most users are better served with the upki
           <a href="https://github.com/rustls/upki#revocation">CLI, C, OpenSSL or rustls interfaces</a>.
         </p>
-        <p>
-          Paste a leaf certificate, PEM-encoded, optionally followed by its issuer certificate.<br />
-          Revocation checks are performed in-browser against this mirror's clubcard files, and not transmitted
-          to a remote server.<br />
-          No path is built and no signature is verified. The issuer is matched to the leaf by subject name
-          alone, whether its certificate is given or it is looked up among this mirror's issuers.
-        </p>
         <form id="check-form">
-          <p>
-            <label for="check-pem"
-              >Leaf certificate, optionally followed by its issuer certificate (PEM)</label
-            ><br />
-            <textarea id="check-pem" rows="6" cols="72" spellcheck="false" autocomplete="off"></textarea>
+          <label for="check-pem"
+            >Paste a leaf certificate, PEM-encoded, optionally followed by its issuer certificate.</label
+          >
+          <textarea id="check-pem" rows="6" cols="72" spellcheck="false" autocomplete="off"></textarea>
+          <p class="actions">
+            <button type="submit">Check certificate</button>
+            <span id="check-examples"></span>
           </p>
-          <div id="check-examples"></div>
-          <p><button type="submit">Check certificate</button></p>
         </form>
         <div id="check-chain" aria-live="polite"></div>
         <div id="check-result" aria-live="polite"></div>
+        <details class="help">
+          <summary>Limitations of this test interface</summary>
+          <p>
+            <strong
+              >These limitations are specific to this test interface and do not reflect how upki is
+              integrated.</strong
+            >
+            With upki's rustls or OpenSSL integration, the TLS library builds and verifies the certificate
+            path, and upki checks revocation against its local cache.
+          </p>
+          <p>
+            For this web interface, no path is built and no signature is verified. The issuer is matched to
+            the leaf by subject name alone, whether its certificate is given or it is looked up among this
+            mirror's issuers.
+          </p>
+          <p>
+            Revocation checks are performed in-browser against this mirror's clubcard files, and not
+            transmitted to a remote server.
+          </p>
+        </details>
       </section>
 
       <section id="coverage" aria-labelledby="coverage-heading">
@@ -99,6 +112,11 @@
             beyond the file before it. A file covers a log from the left end of the row up to the right edge
             of its own block, so an SCT under a block is covered by that file and by every later one. Point at
             a block for its file, or select it to highlight the coverage that file added to each log.
+          </p>
+          <p>
+            With a block selected, the lit blocks are the coverage its file added to each log. The line marks
+            the newest SCT timestamp that file covers in any log. Each log's block ends before the line by
+            that log's maximum merge delay: a day before it for a log with a 24 hour MMD.
           </p>
         </details>
       </section>

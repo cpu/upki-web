@@ -4,15 +4,15 @@
 import { DAY, HOUR, duration, h, s, shortId, tip, utc } from "./format.js";
 
 const LABEL_WIDTH = 260;
-const ROW_HEIGHT = 20;
+const ROW_HEIGHT = 22;
 const BAR_HEIGHT = 12;
 const AXIS_HEIGHT = 64;
 /** Room to the right of the plot for the "now" label. */
 const RIGHT_MARGIN = 34;
 /** How far below a row's top its text sits. */
-const BASELINE = 15;
-/** How wide a character of the timeline's text is: the font's advance at the size it is set in. */
-const CHAR = 6.4;
+const BASELINE = 16;
+/** About how wide a character of the timeline's text is, at the size it is set in. */
+const CHAR = 6.8;
 /** The notch cut in the foot of a bar where one file's block ends and the next begins. */
 const NOTCH = { width: 2, height: 5 };
 
@@ -22,8 +22,8 @@ const NOTCH = { width: 2, height: 5 };
  * the full width. `label` is the room kept for names at the left, `row` the height of a row,
  * `bar` how far below a row's top its bar sits, and `plot` the narrowest the bars are drawn.
  */
-const BESIDE = { label: LABEL_WIDTH, row: ROW_HEIGHT, bar: 4, plot: 400 };
-const STACKED = { label: 0, row: 38, bar: 21, plot: 240 };
+const BESIDE = { label: LABEL_WIDTH, row: ROW_HEIGHT, bar: 5, plot: 400 };
+const STACKED = { label: 0, row: 40, bar: 23, plot: 240 };
 /** The width under which names no longer fit beside the narrowest bars. */
 const STACK_BELOW = BESIDE.label + BESIDE.plot + RIGHT_MARGIN;
 
@@ -62,20 +62,7 @@ export function coverageChart({ overview, groups, start, end, width, selected, m
     role: "img",
     "aria-label": "Coverage of each CT log over time, by file",
   });
-  // The first file's block is shaded with a dither, as a terminal would shade it.
-  svg.append(
-    s(
-      "defs",
-      {},
-      s(
-        "pattern",
-        { id: "coverage-dither", width: 4, height: 4, patternUnits: "userSpaceOnUse" },
-        s("rect", { width: 2, height: 2 }),
-        s("rect", { x: 2, y: 2, width: 2, height: 2 }),
-      ),
-    ),
-    axis(start, end, x, height, plotWidth),
-  );
+  svg.append(axis(start, end, x, height, plotWidth));
 
   /** Every block by the file that added it, to light them up together. */
   const blocks = new Map();
@@ -168,11 +155,11 @@ function logRow(log, y, { overview, start, end, x, selected, marked, onSelect, b
   const shown = clip(name, 38 - suffix.length) + suffix;
   const isMarked = log.id === marked;
   const bar = y + layout.bar;
+  // A marked row is ruled off, and its name stands clear of the rule.
   const label = s(
     "a",
     { href: `#log/${log.id}` },
-    // A marked row's name is set in reverse, and stands clear of the edge of its ground.
-    s("text", { x: isMarked ? 4 : 0, y: y + BASELINE }, shown),
+    s("text", { x: isMarked ? 5 : 0, y: y + BASELINE }, shown),
   );
   tip(label, `${name}\n${log.operator ?? "unknown operator"}\ncovered to ${utc(log.high_ms)}`);
   const row = s(
@@ -180,15 +167,6 @@ function logRow(log, y, { overview, start, end, x, selected, marked, onSelect, b
     { id: `coverage-row-${log.id}`, class: `row${isMarked ? " marked" : ""}` },
     // Gives the whole row something to be pointed at, so that it can be followed across.
     s("rect", { class: "band", x: 0, y, width: right, height: layout.row }),
-    isMarked &&
-      s("rect", {
-        class: "ground",
-        x: 0,
-        y: y + 1,
-        // As wide as the room kept for names, or as the name itself where none is kept.
-        width: layout.label ? layout.label - 8 : shown.length * CHAR + 8,
-        height: ROW_HEIGHT - 2,
-      }),
     label,
   );
 
@@ -240,7 +218,7 @@ function logRow(log, y, { overview, start, end, x, selected, marked, onSelect, b
           {
             class: "halo picked-label",
             x: roomy ? left - 5 : right + 5,
-            y: bar + BASELINE - 4,
+            y: bar + BASELINE - 5,
             "text-anchor": roomy ? "end" : "start",
           },
           fileNumber(overview, file),
@@ -267,7 +245,7 @@ function logRow(log, y, { overview, start, end, x, selected, marked, onSelect, b
     row.append(
       s(
         "text",
-        { class: "halo", x: layout.label + 10, y: bar + BASELINE - 4 },
+        { class: "halo", x: layout.label + 10, y: bar + BASELINE - 5 },
         `coverage ends ${utc(log.high_ms)}, ${duration(end - log.high_ms)} ago`,
       ),
     );
@@ -295,9 +273,12 @@ export function coverageLegend() {
 // ---------------------------------------------------------------------------------------
 // Small charts
 
-/** How a part of a split is filled, by its place in a fixed order: `fill-0` to `fill-4`. */
+/**
+ * How a part is filled, by its place in a fixed order: `fill-0` to `fill-4`, or the same five of
+ * another `palette`.
+ */
 const FILLS = 5;
-const fill = (part) => `fill-${Math.min(part.slot, FILLS - 1)}`;
+const fill = (part, palette = "fill") => `${palette}-${Math.min(part.slot, FILLS - 1)}`;
 
 /**
  * One whole split into parts: a bar, and beneath it each part's name and figure.
@@ -305,12 +286,14 @@ const fill = (part) => `fill-${Math.min(part.slot, FILLS - 1)}`;
  * @param {{label: string, value: number, shown?: string, slot: number, hint?: string, pressed?: boolean, onPick?: () => void}[]} parts
  *   `slot` picks the fill, and belongs to what the part stands for rather than to its place
  *   in this list. A part with `onPick` can be selected, and `pressed` says that it is.
+ * @param {string} [palette] the fills to draw from: `fill` shades a part by how it is doing,
+ *   down to grey and hollow, and `piece` gives each of five parts a colour of its own.
  */
-export function splitBar(parts) {
+export function splitBar(parts, palette) {
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   const share = (part) => `${((100 * part.value) / total).toFixed(1)}%`;
   const key = (part) => [
-    h("i", { class: `swatch ${fill(part)}`, "aria-hidden": "true" }),
+    h("i", { class: `swatch ${fill(part, palette)}`, "aria-hidden": "true" }),
     ` ${part.label} `,
     h("b", {}, part.shown ?? part.value),
   ];
@@ -323,7 +306,7 @@ export function splitBar(parts) {
       parts.map((part) =>
         tip(
           h("i", {
-            class: `${fill(part)}${part.pressed ? " pressed" : ""}${part.onPick ? " pick" : ""}`,
+            class: `${fill(part, palette)}${part.pressed ? " pressed" : ""}${part.onPick ? " pick" : ""}`,
             style: `flex: ${part.value} 0 1px`,
             onclick: part.onPick,
           }),

@@ -33,7 +33,7 @@ The page is static files, and nothing runs beside it:
 ```
 index.html
 upki-web/                app.js charts.js core.js format.js mirror.js style.css
-  fonts/                 VT323 and its licence
+  fonts/                 Ubuntu, Ubuntu Sans and their licence
   upki_web.wasm
   extra/                 optional, written by upki-web-extra
 revocation/              the mirror: manifest.json and the clubcard files
@@ -101,11 +101,15 @@ The page says when the mirror last synced, which is the time upki's mirror tool 
 `manifest.json` after copying everything its source lists. It never calls a mirror up to
 date: a mirror's own files cannot show whether its source has published since.
 
-The look is one stylesheet and one font, [VT323](https://fonts.google.com/specimen/VT323),
-served from the site under the SIL Open Font License, with no framework and no build step.
-It works on phones, and needs Chrome 111, Firefox 121 or Safari 16.4.
+The look is that of upki's own pages: one stylesheet and two fonts,
+[Ubuntu and Ubuntu Sans](https://design.ubuntu.com/font), served from the site, with no
+framework and no build step. It is light or dark as the visitor's system asks, works on
+phones, and needs Chrome 111, Firefox 121 or Safari 16.4.
 
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
 [MIT license](LICENSE-MIT) at your option.
+
+The fonts in `site/upki-web/fonts/` are under a different licence, the
+[Ubuntu Font Licence 1.0](site/upki-web/fonts/UFL.txt), a copy of which is installed with them.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-phosphor="amber">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,138 +10,276 @@
     -->
     <meta name="upki-mirror" content="revocation/" />
     <!--
-      The logo's first block. It is drawn here rather than fetched, so that no browser asks the
+      The shield of upki's logo. It is drawn here rather than fetched, so that no browser asks the
       mirror for a favicon.ico it does not have.
     -->
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffb000' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23150d00' d='M4 4h2v7h4V4h2v9H5v-1H4z'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1.5 13.6 45 45'%3E%3ClinearGradient id='g' x1='3' x2='39' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.51' stop-color='%230786c0'/%3E%3Cstop offset='.51' stop-color='%237aad32'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='m21.4 57.6s-18.3-3.2-18.4-37.3c10.8-.3 18.3-5.7 18.3-5.7s8.2 5.7 17.7 5.5c0 34.4-17.6 37.5-17.6 37.5z'/%3E%3C/svg%3E"
     />
-    <link rel="preload" href="upki-web/fonts/vt323.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="upki-web/fonts/ubuntu-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="upki-web/fonts/ubuntu-bold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="upki-web/style.css" />
   </head>
   <body>
-    <header class="mast">
+    <header class="band">
       <div class="wrap">
-        <a class="logo" href="#" aria-hidden="true" tabindex="-1"><b>u</b><b>p</b><b>k</b><b>i</b></a>
-        <h1><span class="spoken">upki</span> revocation mirror</h1>
-        <nav aria-label="Sections">
-          <a href="#status">Status</a>
-          <a href="#use">Use</a>
-          <a href="#check">Check</a>
-          <a href="#coverage">Coverage</a>
-          <a href="#logs">CT logs</a>
-          <a href="#files">Files</a>
-        </nav>
+        <!-- upki's logo, as the project draws it: https://github.com/rustls/upki/blob/main/admin/upki.svg -->
+        <a class="logo" href="#" aria-hidden="true" tabindex="-1">
+          <svg viewBox="0 0 120 60">
+            <defs>
+              <linearGradient
+                id="logo-shield"
+                x1="3.024"
+                y1="0"
+                x2="38.959"
+                y2="0"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0" stop-color="#0e70b4" />
+                <stop offset=".5112" stop-color="#0786c0" />
+                <stop offset=".5112" stop-color="#7aad32" />
+                <stop offset="1" stop-color="#8ec847" />
+              </linearGradient>
+              <linearGradient
+                id="logo-shade"
+                x1="21.28"
+                y1="14.59"
+                x2="21.41"
+                y2="57.55"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0" stop-color="#fff" stop-opacity=".229" />
+                <stop offset=".169" stop-color="#000" stop-opacity=".039" />
+                <stop offset="1" stop-color="#000" stop-opacity=".397" />
+              </linearGradient>
+              <linearGradient
+                id="logo-seal"
+                x1="0"
+                y1="38.44"
+                x2="0"
+                y2="49.46"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0" stop-color="#6fa232" />
+                <stop offset="1" stop-color="#1e933e" />
+              </linearGradient>
+              <linearGradient
+                id="logo-ray"
+                x1="86.295"
+                y1="210.604"
+                x2="86.006"
+                y2="227.724"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0" stop-color="#0c71af" />
+                <stop offset="1" stop-color="#33aef3" stop-opacity=".12" />
+              </linearGradient>
+            </defs>
+            <path
+              class="edge"
+              d="m21.406 57.553s-18.258-3.167-18.382-37.3c10.801-.32 18.258-5.664 18.258-5.664s8.242 5.721 17.677 5.455c-.011 34.457-17.553 37.509-17.553 37.509z"
+              fill="url(#logo-shield)"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+            <path
+              d="m21.406 57.553s-18.258-3.167-18.382-37.3c10.801-.32 18.258-5.664 18.258-5.664s8.242 5.721 17.677 5.455c-.011 34.457-17.553 37.509-17.553 37.509z"
+              fill="url(#logo-shade)"
+            />
+            <rect
+              x="17.223"
+              y="26.091"
+              width="23.609"
+              height="22.442"
+              rx="1.936"
+              fill="#124c83"
+              stroke="#fff"
+              stroke-width="1.857"
+            />
+            <rect x="18.681" y="27.549" width="20.694" height="19.526" rx="1.684" fill="#fff" />
+            <g fill="#124c83">
+              <rect x="20.876" y="31.603" width="16.304" height="1.436" />
+              <rect x="20.876" y="34.324" width="16.304" height=".855" />
+              <rect x="20.876" y="36.464" width="16.304" height=".855" />
+              <rect x="20.876" y="38.604" width="5.496" height=".855" />
+              <rect x="20.876" y="40.744" width="8.152" height=".855" />
+            </g>
+            <path
+              d="m38.801 47.549 1.743 6.53s-1.923-2.356-2.675-1.631c-.482.465-1.516 1.462-1.516 1.462l-.066-6.057s-.723.222-.728.506l-.004.284.03 5.329-.31.671-.64-.892-.017-6.039-.365.17-.465 4.228s-1.803 2.35-2.751 1.457l1.196-5.808z"
+              fill="#124c83"
+              stroke="#fff"
+              stroke-width="2"
+              stroke-linejoin="round"
+              paint-order="stroke"
+            />
+            <ellipse
+              cx="35.083"
+              cy="43.952"
+              rx="5.619"
+              ry="5.51"
+              fill="url(#logo-seal)"
+              stroke="#fff"
+              stroke-width="2"
+            />
+            <path
+              d="M32.3 44.1l2.1 2.2 3.6-4.6"
+              fill="none"
+              stroke="#fff"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <g
+              transform="translate(-58.659 -207.958)"
+              stroke="url(#logo-ray)"
+              stroke-width="1"
+              stroke-linecap="square"
+              fill="none"
+            >
+              <path d="M69.568 223.953 65.704 218.267" />
+              <path d="m75.71 213.234 2.576 8.153" />
+              <path d="m86.795 211.104v11.829" />
+              <path d="M94.806 223.659 97.618 213.03" />
+              <path d="m101.78 226.995 5.927-9.293" />
+            </g>
+            <text class="wordmark" x="117.77" y="47.24" text-anchor="end">upki</text>
+          </svg>
+        </a>
+        <h1><span class="spoken">upki</span> Revocation mirror</h1>
+        <p class="lede">
+          Certificate revocation data for <a href="https://github.com/rustls/upki">upki</a>, served from
+          <code id="mirror-url"></code>. <span id="load-status" role="status">Loading…</span>
+        </p>
       </div>
     </header>
 
-    <main class="wrap">
-      <p class="intro">
-        Certificate revocation data for <a href="https://github.com/rustls/upki">upki</a>, served from
-        <code id="mirror-url"></code>. <span id="load-status" role="status">Loading…</span>
-      </p>
+    <nav aria-label="Sections">
+      <div class="wrap">
+        <a href="#status">Status</a>
+        <a href="#use">Use</a>
+        <a href="#check">Check</a>
+        <a href="#coverage">Coverage</a>
+        <a href="#logs">CT logs</a>
+        <a href="#files">Files</a>
+      </div>
+    </nav>
 
-      <section id="status" aria-labelledby="status-heading">
-        <h2 id="status-heading"><a href="#status">Mirror Status</a></h2>
-        <div id="status-body"></div>
+    <main>
+      <section class="band deep" id="status" aria-labelledby="status-heading">
+        <div class="wrap">
+          <h2 id="status-heading"><a href="#status">Mirror Status</a></h2>
+          <div id="status-body"></div>
+        </div>
       </section>
 
-      <section id="use" aria-labelledby="use-heading">
-        <h2 id="use-heading"><a href="#use">Use this mirror</a></h2>
-        <div id="use-body"></div>
+      <section class="band tint" id="use" aria-labelledby="use-heading">
+        <div class="wrap">
+          <h2 id="use-heading"><a href="#use">Use this mirror</a></h2>
+          <div id="use-body"></div>
+        </div>
       </section>
 
-      <section id="check" aria-labelledby="check-heading">
-        <h2 id="check-heading"><a href="#check">Check certificate revocation</a></h2>
-        <p class="notice">
-          <strong>For testing purposes only.</strong> Most users are better served with the upki
-          <a href="https://github.com/rustls/upki#revocation">CLI, C, OpenSSL or rustls interfaces</a>.
-        </p>
-        <form id="check-form">
-          <label for="check-pem"
-            >Paste a leaf certificate, PEM-encoded, optionally followed by its issuer certificate.</label
-          >
-          <textarea id="check-pem" rows="6" cols="72" spellcheck="false" autocomplete="off"></textarea>
-          <p class="actions">
-            <button type="submit">Check certificate</button>
-            <span id="check-examples"></span>
+      <section class="band" id="check" aria-labelledby="check-heading">
+        <div class="wrap">
+          <h2 id="check-heading"><a href="#check">Check certificate revocation</a></h2>
+          <p class="notice">
+            <strong>For testing purposes only.</strong> Most users are better served with the upki
+            <a href="https://github.com/rustls/upki#revocation">CLI, C, OpenSSL or rustls interfaces</a>.
           </p>
-        </form>
-        <div id="check-chain" aria-live="polite"></div>
-        <div id="check-result" aria-live="polite"></div>
-        <details class="help">
-          <summary>Limitations of this test interface</summary>
-          <p>
-            <strong
-              >These limitations are specific to this test interface and do not reflect how upki is
-              integrated.</strong
+          <form id="check-form">
+            <label for="check-pem"
+              >Paste a leaf certificate, PEM-encoded, optionally followed by its issuer certificate.</label
             >
-            With upki's rustls or OpenSSL integration, the TLS library builds and verifies the certificate
-            path, and upki checks revocation against its local cache.
-          </p>
-          <p>
-            For this web interface, no path is built and no signature is verified. The issuer is matched to
-            the leaf by subject name alone, whether its certificate is given or it is looked up among this
-            mirror's issuers.
-          </p>
-          <p>
-            Revocation checks are performed in-browser against this mirror's clubcard files, and not
-            transmitted to a remote server.
-          </p>
-        </details>
+            <textarea id="check-pem" rows="6" cols="72" spellcheck="false" autocomplete="off"></textarea>
+            <p class="actions">
+              <button type="submit">Check certificate</button>
+              <span id="check-examples"></span>
+            </p>
+          </form>
+          <div id="check-chain" aria-live="polite"></div>
+          <div id="check-result" aria-live="polite"></div>
+          <details class="help">
+            <summary>Limitations of this test interface</summary>
+            <p>
+              <strong
+                >These limitations are specific to this test interface and do not reflect how upki is
+                integrated.</strong
+              >
+              With upki's rustls or OpenSSL integration, the TLS library builds and verifies the certificate
+              path, and upki checks revocation against its local cache.
+            </p>
+            <p>
+              For this web interface, no path is built and no signature is verified. The issuer is matched to
+              the leaf by subject name alone, whether its certificate is given or it is looked up among this
+              mirror's issuers.
+            </p>
+            <p>
+              Revocation checks are performed in-browser against this mirror's clubcard files, and not
+              transmitted to a remote server.
+            </p>
+          </details>
+        </div>
       </section>
 
-      <section id="coverage" aria-labelledby="coverage-heading">
-        <h2 id="coverage-heading"><a href="#coverage">Coverage</a></h2>
-        <div id="coverage-controls"></div>
-        <div id="coverage-chart"></div>
-        <div id="coverage-selection" aria-live="polite"></div>
-        <details class="help">
-          <summary>How to read this</summary>
-          <p>
-            Each row is a CT log, and time runs left to right, ending now. A row's bar spans the SCT
-            timestamps this mirror has revocation data for in that log. A certificate carries SCTs from a few
-            logs, and this mirror can answer for it if at least one of them lies within its log's bar. The
-            dotted stretch at the right is not covered yet: a certificate whose SCTs all fall there comes back
-            "not covered" until Mozilla publishes newer clubcard data and this mirror picks it up.
-          </p>
-          <p>
-            Notches divide each bar into blocks, one per clubcard file: a block is the stretch that file added
-            beyond the file before it. A file covers a log from the left end of the row up to the right edge
-            of its own block, so an SCT under a block is covered by that file and by every later one. Point at
-            a block for its file, or select it to highlight the coverage that file added to each log.
-          </p>
-          <p>
-            With a block selected, the lit blocks are the coverage its file added to each log. The line marks
-            the newest SCT timestamp that file covers in any log. Each log's block ends before the line by
-            that log's maximum merge delay: a day before it for a log with a 24 hour MMD.
-          </p>
-        </details>
+      <section class="band" id="coverage" aria-labelledby="coverage-heading">
+        <div class="wrap">
+          <h2 id="coverage-heading"><a href="#coverage">Coverage</a></h2>
+          <div id="coverage-controls"></div>
+          <div id="coverage-chart"></div>
+          <div id="coverage-selection" aria-live="polite"></div>
+          <details class="help">
+            <summary>How to read this</summary>
+            <p>
+              Each row is a CT log, and time runs left to right, ending now. A row's bar spans the SCT
+              timestamps this mirror has revocation data for in that log. A certificate carries SCTs from a
+              few logs, and this mirror can answer for it if at least one of them lies within its log's bar.
+              The dotted stretch at the right is not covered yet: a certificate whose SCTs all fall there
+              comes back "not covered" until Mozilla publishes newer clubcard data and this mirror picks it
+              up.
+            </p>
+            <p>
+              Notches divide each bar into blocks, one per clubcard file: a block is the stretch that file
+              added beyond the file before it. A file covers a log from the left end of the row up to the
+              right edge of its own block, so an SCT under a block is covered by that file and by every later
+              one. Point at a block for its file, or select it to highlight the coverage that file added to
+              each log.
+            </p>
+            <p>
+              With a block selected, the green blocks are the coverage its file added to each log. The line
+              marks the newest SCT timestamp that file covers in any log. Each log's block ends before the
+              line by that log's maximum merge delay: a day before it for a log with a 24 hour MMD.
+            </p>
+          </details>
+        </div>
       </section>
 
-      <section id="logs" aria-labelledby="logs-heading">
-        <h2 id="logs-heading"><a href="#logs">CT logs</a></h2>
-        <div id="logs-breakdown"></div>
-        <details class="help">
-          <summary>How to read this</summary>
-          <div id="logs-legend"></div>
-        </details>
-        <div id="logs-controls"></div>
-        <div id="logs-body"></div>
+      <section class="band" id="logs" aria-labelledby="logs-heading">
+        <div class="wrap">
+          <h2 id="logs-heading"><a href="#logs">CT logs</a></h2>
+          <div id="logs-breakdown"></div>
+          <details class="help">
+            <summary>How to read this</summary>
+            <div id="logs-legend"></div>
+          </details>
+          <div id="logs-controls"></div>
+          <div id="logs-body"></div>
+        </div>
       </section>
 
-      <section id="files" aria-labelledby="files-heading">
-        <h2 id="files-heading"><a href="#files">Clubcard files</a></h2>
-        <div id="files-chart"></div>
-        <div id="files-actions"></div>
-        <div id="files-body"></div>
+      <section class="band" id="files" aria-labelledby="files-heading">
+        <div class="wrap">
+          <h2 id="files-heading"><a href="#files">Clubcard files</a></h2>
+          <div id="files-chart"></div>
+          <div id="files-actions"></div>
+          <div id="files-body"></div>
+        </div>
       </section>
     </main>
 
-    <footer class="wrap">
-      <section aria-labelledby="about-heading">
+    <footer class="band tint">
+      <section class="wrap" aria-labelledby="about-heading">
         <h2 id="about-heading">About this page</h2>
         <div id="sources"></div>
         <p>
@@ -152,14 +290,8 @@
         </p>
         <p>
           <a href="https://github.com/cpu/upki-web">upki-web</a><span id="version"></span>. Set in
-          <a href="https://fonts.google.com/specimen/VT323">VT323</a> by Peter Hull, under the
-          <a href="upki-web/fonts/OFL.txt">SIL Open Font License</a>.
-        </p>
-        <p class="phosphor">
-          Phosphor
-          <button type="button" data-phosphor-choice="amber">amber</button>
-          <button type="button" data-phosphor-choice="green">green</button>
-          <button type="button" data-phosphor-choice="white">white</button>
+          <a href="https://design.ubuntu.com/font">Ubuntu and Ubuntu Sans</a>, under the
+          <a href="upki-web/fonts/UFL.txt">Ubuntu Font Licence</a>.
         </p>
       </section>
     </footer>

@@ -23,8 +23,8 @@ import {
   h,
   hexToBase64,
   hushTips,
-  icon,
   scroller,
+  seal,
   shortId,
   table,
   tally,
@@ -89,7 +89,6 @@ const state = {
 };
 
 async function main() {
-  setUpPhosphor();
   // Where the mirror is comes from index.html, as whoever installed the page wrote it there.
   // Nothing a visitor supplies can point the page elsewhere: what it says about "this mirror"
   // must be the site's own claim, not something a crafted link can change.
@@ -138,44 +137,6 @@ async function main() {
     if (link?.getAttribute("href") === location.hash) followHash();
   });
   followHash();
-}
-
-/** Which phosphor the page glows in: the visitor's choice, kept for their next visit. */
-function setUpPhosphor() {
-  const buttons = [...document.querySelectorAll("[data-phosphor-choice]")];
-  const choose = (name) => {
-    document.documentElement.dataset.phosphor = name;
-    for (const button of buttons) {
-      button.setAttribute("aria-pressed", String(button.dataset.phosphorChoice === name));
-    }
-    // The tab's icon is the logo's first block, and glows as the logo does: its ground takes
-    // the phosphor and its letter the screen behind it, in the order index.html draws them.
-    const style = getComputedStyle(document.documentElement);
-    const fills = ["--ink", "--bg"].map((colour) =>
-      encodeURIComponent(style.getPropertyValue(colour).trim()),
-    );
-    const tabIcon = document.querySelector('link[rel="icon"]');
-    tabIcon.href = tabIcon.href.replace(/fill='[^']*'/g, () => `fill='${fills.shift()}'`);
-  };
-  // Storage can be refused outright, in which case the choice lasts for the visit.
-  const stored = (() => {
-    try {
-      return localStorage.getItem("phosphor");
-    } catch {
-      return null;
-    }
-  })();
-  choose(buttons.some((button) => button.dataset.phosphorChoice === stored) ? stored : "amber");
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      choose(button.dataset.phosphorChoice);
-      try {
-        localStorage.setItem("phosphor", button.dataset.phosphorChoice);
-      } catch {
-        // Nothing to do: see above.
-      }
-    });
-  }
 }
 
 /** Recomputes the overview from whatever has loaded and redraws everything derived from it. */
@@ -379,12 +340,13 @@ const HEADLINE = {
   failed: () => "Unavailable",
 };
 
-/** The status section's first line: the mirror's state, lit up. `synced` is how long ago it last synced. */
+/** The status section's first line: the mirror's state, under a seal. `synced` is how long ago it last synced. */
 function statusPlate(status, synced) {
   return h(
     "p",
     { class: `headline ${status}` },
-    h("strong", {}, icon(status === "synced" ? "tick" : "bang", 3), HEADLINE[status](synced)),
+    seal(status === "synced" ? "tick" : "bang"),
+    h("strong", {}, HEADLINE[status](synced)),
   );
 }
 
@@ -1518,6 +1480,7 @@ function inspectionView(file, inspection) {
         shown: bytes(section.bytes),
         slot,
       })),
+      "piece",
     ),
     scroller(
       h(
@@ -1953,11 +1916,11 @@ const VERDICT_TITLE = {
   unchecked: ["bang", "Cannot be checked"],
 };
 
-/** A check's outcome: what it is called, lit up as the mirror's state is, and what is said of it. */
+/** A check's outcome: what it is called, under a seal as the mirror's state is, and what is said of it. */
 function verdict(kind, ...said) {
   const [mark, title] = VERDICT_TITLE[kind];
   return [
-    h("p", { class: `verdict ${kind}` }, h("strong", {}, icon(mark, 3), title)),
+    h("p", { class: `verdict ${kind}` }, seal(mark), h("strong", {}, title)),
     h("p", { class: "said" }, said),
   ];
 }

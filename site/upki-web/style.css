@@ -1,87 +1,114 @@
 /*
- * A terminal's screen, masthead and all.
- *
- * The screen has one typeface and one colour in its few intensities: text is the phosphor,
- * quieter text is it dimmed, what matters is it brightened or shown in reverse. Where a chart
- * needs to tell things apart it uses a fill (solid, dither, dots, hatch, hollow) rather than
- * a second hue.
+ * The look of upki's own pages, of which https://upki.rustls.dev/funding.html is the pattern: its
+ * two typefaces, the blues and greens of its logo, bands of page from edge to edge, and light or
+ * dark as the visitor's system asks.
  */
 
-/* VT323, drawn from the glyphs of the VT320. SIL Open Font License 1.1. */
+/* Ubuntu Bold and Ubuntu Sans, the Latin part of each. Ubuntu Font Licence 1.0: fonts/UFL.txt. */
 @font-face {
-  font-family: "VT323";
-  src: url(fonts/vt323.woff2) format("woff2");
-  font-display: block;
+  font-family: "Ubuntu";
+  font-weight: 700;
+  src: url(fonts/ubuntu-bold.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ubuntu Sans";
+  font-weight: 100 800;
+  src: url(fonts/ubuntu-sans.woff2) format("woff2");
+  font-display: swap;
 }
 
 :root {
-  --bg: #150d00;
-  --ink: #ffb000;
-  --dim: #a87400;
-  --hi: #ffdc8f;
-  --glow: rgba(255, 176, 0, 0.32);
+  color-scheme: light dark;
 
-  /* The masthead's height, which a jump to a section has to clear. */
-  --mast: 60px;
-  /* How far a section's contents stand in from its border. */
-  --gutter: 2ch;
+  /* upki's colours, as its funding page names them. */
+  --bg: #ffffff;
+  --ink: #0f2236;
+  --mute: #4a5d72;
+  --line: #d6e0eb;
+  --panel: #f0f5fa;
+  --navy: #124c83;
+  --blue: #0e70b4;
+  --green: #1e933e;
+  --logo: #124c83;
 
-  color-scheme: dark;
+  /* What this page needs beyond those. Text set on a blue ground, and what floats over the page. */
+  --on-blue: #ffffff;
+  --float: #ffffff;
+  --shadow: rgba(15, 34, 54, 0.18);
+  /* Something gone wrong, where green would say it had gone right. */
+  --bad: #c0322b;
+  /*
+   * A chart's parts, in the order it hands them out: the logo's green and its two blues, then a
+   * grey for what has ended. The fifth is drawn hollow. Each is told from every other with full
+   * colour vision and without.
+   */
+  --fill-0: var(--green);
+  --fill-1: var(--blue);
+  --fill-2: #33aef3;
+  --fill-3: #c9d4df;
+  /* The five pieces of a file, none of which has ended: each has a colour of the logo's. */
+  --piece-0: #124c83;
+  --piece-1: #33aef3;
+  --piece-2: var(--blue);
+  --piece-3: var(--green);
+  --piece-4: #8ec847;
+
+  /* The ground something stands on, and the shade that sets a thing apart from it. */
+  --surface: var(--bg);
+  --raised: var(--panel);
+
+  --display: Ubuntu, "Ubuntu Sans", system-ui, sans-serif;
+  --mono:
+    ui-monospace, "Ubuntu Sans Mono", "Ubuntu Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
-[data-phosphor="green"] {
-  --bg: #03110a;
-  --ink: #3dff7a;
-  --dim: #22a550;
-  --hi: #c2ffd6;
-  --glow: rgba(61, 255, 122, 0.28);
-}
-[data-phosphor="white"] {
-  --bg: #0e0f10;
-  --ink: #d8dcd6;
-  --dim: #858b85;
-  --hi: #ffffff;
-  --glow: rgba(216, 220, 214, 0.22);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a1624;
+    --ink: #e7eef6;
+    --mute: #a9bacb;
+    --line: #243950;
+    --panel: #102236;
+    --navy: #0f2d4d;
+    --blue: #5db1ea;
+    --green: #8ec847;
+    --logo: #e7eef6;
+
+    --on-blue: #0a1624;
+    --float: #16304a;
+    --shadow: rgba(0, 0, 0, 0.5);
+    --bad: #f47c6c;
+    --fill-2: #2a6aa8;
+    --fill-3: #33455a;
+    --piece-0: #bcdcf5;
+    --piece-1: #2a6aa8;
+    --piece-3: #3c8f3f;
+    --piece-4: var(--green);
+  }
 }
 
 * {
   box-sizing: border-box;
 }
 html {
-  background: var(--bg);
-  color: var(--ink);
-  font:
-    20px/1.2 "VT323",
-    ui-monospace,
-    Menlo,
-    Consolas,
-    "Liberation Mono",
-    monospace;
-  font-variant-ligatures: none;
-  text-shadow: 0 0 5px var(--glow);
-  scroll-padding-top: calc(var(--mast) + 1lh);
-  scrollbar-color: var(--dim) var(--bg);
+  /* A jump to a section has to clear the bar of sections, which stays at the top. */
+  scroll-padding-top: 64px;
   /* A phone is not to pick a text size of its own. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 body {
   margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16.5px / 1.6 "Ubuntu Sans",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   /* A word too long for its line is broken rather than left to widen the page. */
   overflow-wrap: break-word;
-}
-/* Scanlines, over all of the screen. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 6;
-  pointer-events: none;
-  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.2) 2px 3px);
-}
-.wrap {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 24px;
 }
 .spoken {
   position: absolute;
@@ -91,147 +118,180 @@ body::after {
   clip-path: inset(50%);
 }
 
-/* ------------------------------------------------------------------------- masthead */
+/* ------------------------------------------------------------------------- bands */
 
-.mast {
+/* The page is a stack of bands, each as wide as the window, with its contents in a column. */
+.band {
+  padding: clamp(28px, 4vw, 56px) max(5vw, 16px);
+}
+.wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.tint {
+  background: var(--panel);
+  --surface: var(--panel);
+  --raised: var(--bg);
+}
+/* The navy band. Whatever is set on it takes its colours from here, and so comes out pale. */
+.deep {
+  background: var(--navy);
+  color: #fff;
+  --ink: #fff;
+  --mute: #c9dcef;
+  --blue: #fff;
+  --line: rgba(255, 255, 255, 0.28);
+  --raised: rgba(255, 255, 255, 0.1);
+}
+
+header.band {
+  padding-bottom: clamp(22px, 3vw, 40px);
+}
+.logo {
+  display: block;
+  width: clamp(160px, 20vw, 230px);
+  margin: 0 0 22px -6px;
+}
+.logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.logo .wordmark {
+  fill: var(--logo);
+  font: 700 36px var(--display);
+}
+.logo .edge {
+  stroke: var(--bg);
+}
+.lede {
+  margin: 18px 0 0;
+  font-size: 18px;
+}
+#load-status {
+  color: var(--mute);
+}
+
+/* The sections, on a bar that stays at the top of the window. */
+nav {
   position: sticky;
   top: 0;
   z-index: 5;
+  padding: 0 max(5vw, 16px);
   background: var(--bg);
-  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
 }
-/* Ruled off in the phosphor's two strengths. */
-.mast::after {
-  content: "";
-  display: block;
-  height: 8px;
-  background: linear-gradient(var(--ink) 50%, var(--dim) 0);
-}
-.mast .wrap {
+nav .wrap {
   display: flex;
-  align-items: center;
-  gap: 2ch;
-  height: calc(var(--mast) - 8px);
+  gap: 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.mast h1 {
-  margin: 0;
-  font: inherit;
-  color: var(--hi);
+nav a {
+  padding: 12px 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
   white-space: nowrap;
 }
-/* The name, a letter to a block, each block in reverse. */
-.logo {
-  display: flex;
-  gap: 3px;
-  text-decoration: none;
-  text-transform: none;
+nav a:hover,
+nav a:focus-visible {
+  color: var(--blue);
+  text-decoration: underline;
 }
-.logo:hover {
-  background: none;
-}
-.logo b {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 36px;
-  background: var(--ink);
-  color: var(--bg);
-  /* Twice the font's own size, like the figures. */
-  font-size: 32px;
-  line-height: 1;
-  text-shadow: none;
-}
-.mast nav {
-  display: flex;
-  gap: 3ch;
-  margin-left: auto;
-  white-space: nowrap;
-}
-.mast nav a {
-  text-decoration: none;
-}
-@media (max-width: 900px) {
-  .mast h1 {
-    display: none;
-  }
-}
-/*
- * On a phone the masthead has two rows: the logo and title, then the sections. Only the second
- * stays as the page scrolls.
- */
+/* A phone has room for every section only with them spread across it. */
 @media (max-width: 640px) {
-  :root {
-    --mast: 40px;
-    --gutter: 1ch;
-  }
-  .wrap {
-    padding: 0 10px;
-  }
-  .mast {
-    top: -44px;
-  }
-  .mast .wrap {
-    flex-wrap: wrap;
-    gap: 0 2ch;
-    height: auto;
-  }
-  .mast h1 {
-    display: block;
-  }
-  .logo {
-    margin: 4px 0;
-  }
-  .mast nav {
-    flex: 0 0 100%;
+  nav .wrap {
     justify-content: space-between;
-    gap: 1ch;
-    margin: 0;
+    gap: 8px;
   }
-  .mast nav a {
-    padding: 4px 0;
+  nav a {
+    font-size: 14.5px;
   }
 }
+
 /* The narrowest phones fit every section only with the gaps closed up. */
 @media (max-width: 350px) {
-  .mast nav {
-    gap: 0.5ch;
+  nav .wrap {
+    gap: 4px;
+  }
+  nav a {
+    font-size: 14px;
   }
 }
 
 /* With no mirror to describe, the sections that would describe one are put away. */
 .no-mirror main > section:not(#status),
-.no-mirror .mast nav a:not([href="#status"]) {
+.no-mirror nav a:not([href="#status"]) {
   display: none;
 }
 
 /* ------------------------------------------------------------------------- text */
 
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(32px, 4.6vw, 50px);
+  color: var(--logo);
+}
+h2 {
+  margin-bottom: 14px;
+  font-size: clamp(26px, 3vw, 34px);
+}
+h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+h2 a:hover {
+  text-decoration: underline;
+}
+h3 {
+  margin: 26px 0 8px;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+h4 {
+  margin: 22px 0 6px;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+footer h2 {
+  font-size: clamp(22px, 2.4vw, 28px);
+}
 p {
-  margin: 0.5lh 0;
+  max-width: 85ch;
+  margin: 0 0 14px;
 }
 a {
-  color: inherit;
+  color: var(--blue);
   text-underline-offset: 3px;
-}
-/* Hover is for pointers that can leave again: a touch would leave a link lit. */
-@media (hover: hover) {
-  a:hover {
-    background: var(--ink);
-    color: var(--bg);
-    text-shadow: none;
-  }
 }
 strong,
 b {
-  font-weight: normal;
-  color: var(--hi);
+  font-weight: 600;
 }
 code,
 pre {
-  font: inherit;
+  font-family: var(--mono);
 }
 code {
-  color: var(--hi);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--raised);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
 }
 /* Raised without opening up the line it sits in. */
 sup {
@@ -240,98 +300,77 @@ sup {
 pre {
   width: fit-content;
   max-width: 100%;
-  max-height: 16lh;
-  margin: 0.5lh 0;
-  padding: 0 2ch;
+  max-height: 360px;
+  margin: 0 0 14px;
+  padding: 12px 16px;
   overflow: auto;
-  border-left: 1px solid var(--dim);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 14.5px;
+  line-height: 1.5;
 }
-.intro {
-  margin-top: 1lh;
+pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
 }
-/* A caution, set apart from the text it comes before by a mark that runs its whole height. */
+footer {
+  color: var(--mute);
+  font-size: 15.5px;
+}
+footer h2 {
+  color: var(--ink);
+}
+/* A caution, set apart from the text it comes before, with a mark to say what it is. */
 .notice {
   position: relative;
   width: fit-content;
-  padding: 0.25lh 1.5ch 0.25lh 4.5ch;
-  border: 1px dashed var(--dim);
+  padding: 12px 18px 12px 52px;
+  border-radius: 10px;
+  background: var(--raised);
 }
 .notice::before {
   content: "!";
   position: absolute;
-  inset: 0 auto 0 0;
-  display: grid;
-  place-items: center;
-  width: 3ch;
-  background: var(--ink);
-  color: var(--bg);
-  text-shadow: none;
+  top: 13px;
+  left: 16px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(#e0941a, #b45f06);
+  color: #fff;
+  font: 700 15px/24px var(--display);
+  text-align: center;
 }
-/* Pictures drawn square by square: see `icon` in format.js. */
+/* Pictures drawn with a round pen: see `icon` in format.js. */
 .icon {
-  fill: currentColor;
-  shape-rendering: crispEdges;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-#load-status {
-  color: var(--dim);
+.icon.solid {
+  fill: currentColor;
+  stroke: none;
 }
 :focus-visible {
-  outline: 2px solid var(--hi);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
-}
-/* What is selected shows in reverse, as everything picked out on this screen does. */
-::selection {
-  background: var(--ink);
-  color: var(--bg);
-  text-shadow: none;
-}
-
-/* A section is a box with its title set into the top edge. */
-main > section,
-footer > section {
-  position: relative;
-  margin-top: 2lh;
-  padding: 1lh var(--gutter) 0.5lh;
-  border: 1px solid var(--dim);
-}
-footer {
-  padding-bottom: 3lh;
-}
-h2,
-h3,
-h4 {
-  margin: 1lh 0 0;
-  font: inherit;
-}
-section > h2 {
-  position: absolute;
-  top: calc(-0.5lh - 1px);
-  left: calc(var(--gutter) - 1ch);
-  margin: 0;
-  padding: 0 1ch;
-  background: var(--bg);
-  color: var(--hi);
-  text-transform: uppercase;
-}
-h2 a {
-  text-decoration: none;
-}
-h3 {
-  color: var(--dim);
-  text-transform: uppercase;
-}
-h4 {
-  color: var(--hi);
 }
 
 dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0 2ch;
-  margin: 0.5lh 0;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 4px 22px;
+  margin: 10px 0 14px;
+  font-size: 15.5px;
+  line-height: 1.5;
 }
 dt {
-  color: var(--dim);
+  color: var(--mute);
 }
 dd {
   margin: 0;
@@ -339,44 +378,68 @@ dd {
 }
 dd ul {
   margin: 0;
-  padding-left: 2ch;
-  list-style: "- ";
+  padding-left: 18px;
 }
 /* Without room for two columns, each description goes under its term. */
 @media (max-width: 640px) {
   dl {
     display: block;
   }
-  dd {
-    margin-left: 2ch;
+  dt {
+    margin-top: 8px;
+    font-size: 14px;
   }
 }
 
 summary {
   width: fit-content;
+  color: var(--blue);
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
 summary::-webkit-details-marker {
   display: none;
 }
-summary::before {
-  content: "[+] ";
-}
-details[open] > summary::before {
-  content: "[-] ";
-}
 summary:hover {
-  color: var(--hi);
+  text-decoration: underline;
+}
+/* What opens has an arrowhead before it, which points down once it is open. */
+summary::before,
+td > button[aria-expanded]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 11px 2px 2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+details[open] > summary::before,
+td > button[aria-expanded="true"]::before {
+  margin: 0 10px 4px 3px;
+  transform: rotate(45deg);
+}
+details {
+  margin: 12px 0;
+}
+details > summary + * {
+  margin-top: 8px;
 }
 /* The explanation of a figure, kept folded beside it. */
 .help {
-  max-width: 110ch;
-  margin: 0.5lh 0;
-  color: var(--dim);
+  max-width: 85ch;
+  margin: 12px 0;
+  color: var(--mute);
+  font-size: 15px;
+}
+.help dl {
+  font-size: inherit;
 }
 .help dt {
   color: var(--ink);
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------------------- controls */
@@ -385,112 +448,115 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
   color: inherit;
-  border-radius: 0;
+  font: inherit;
 }
+/* A filled button is what a section is for: check, count, download. */
 button {
-  padding: 0 1ch;
-  border: 0;
-  background: var(--ink);
-  color: var(--bg);
-  text-shadow: none;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--blue);
+  color: var(--on-blue);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
 }
 button:hover {
-  background: var(--hi);
+  background: color-mix(in srgb, var(--blue) 82%, var(--ink));
 }
 button:disabled {
+  border-color: var(--line);
   background: none;
-  color: var(--dim);
-  outline: 1px dashed var(--dim);
-  outline-offset: -1px;
+  color: var(--mute);
   cursor: default;
+}
+/* A lesser one, which only tidies or fills in what it sits beside, is an outline. */
+button.quiet {
+  border-color: var(--line);
+  background: none;
+  color: var(--ink);
+}
+button.quiet:hover {
+  border-color: var(--blue);
+  background: none;
+  color: var(--blue);
+}
+button.quiet:disabled {
+  border-color: var(--line);
+  color: var(--mute);
 }
 /* Buttons that read as text: a column heading to sort by, a row to open, a part to pick. */
 th button,
 td > button[aria-expanded],
 .split button,
-.rank button,
-.phosphor button {
+.rank button {
   padding: 0;
+  border: 0;
+  border-radius: 0;
   background: none;
   color: inherit;
+  font: inherit;
   text-align: inherit;
-  text-shadow: inherit;
 }
-td > button[aria-expanded]::before {
-  content: "[+] ";
-  color: var(--dim);
-}
-td > button[aria-expanded="true"]::before {
-  content: "[-] ";
-}
+th button:hover,
 td > button[aria-expanded]:hover,
 .split button:hover,
-.rank button:hover,
-.phosphor button:hover {
+.rank button:hover {
   background: none;
-  color: var(--hi);
-  text-decoration: underline;
 }
-button[aria-pressed="true"],
-button[aria-pressed="true"]:hover {
-  padding: 0 0.5ch;
-  background: var(--ink);
+td > button[aria-expanded] {
+  font-weight: 600;
+}
+td > button[aria-expanded]::before {
+  color: var(--blue);
+}
+td > button[aria-expanded]:hover {
+  color: var(--blue);
+}
+/* A part to pick is a pill, filled in once picked. Its words keep to the edge they would have without it. */
+.split button,
+.rank button {
+  margin: 0 -9px;
+  padding: 1px 9px;
+  border-radius: 99px;
+}
+.split button:hover,
+.rank button:hover {
+  background: var(--raised);
+}
+.split button[aria-pressed="true"],
+.rank button[aria-pressed="true"] {
+  background: var(--logo);
   color: var(--bg);
-  text-shadow: none;
-  text-decoration: none;
 }
-/*
- * A lit button is what a section is for: check, count, download. A lesser one, which only tidies
- * or fills in what it sits beside, is an outline, as a choice not taken is.
- */
-button.quiet {
-  background: none;
-  color: var(--ink);
-  text-shadow: inherit;
-  box-shadow: inset 0 0 0 1px var(--dim);
+/* A button on a line of its own, under or over what it goes with, keeps a little clear of it. */
+p > br + button {
+  margin-top: 6px;
 }
-button.quiet:hover {
-  background: none;
-  color: var(--hi);
-  box-shadow: inset 0 0 0 1px var(--hi);
-}
-button.quiet:disabled {
-  color: var(--dim);
-  box-shadow: none;
+p > button:has(+ br) {
+  margin-bottom: 6px;
 }
 /* A line of controls: what the line is for at its left, lesser actions at its far end. */
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.25lh 2ch;
+  gap: 8px 18px;
+  max-width: none;
 }
 /* Something to copy, with the button that copies it at its top corner where there is room. */
 .snippet {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0.25lh 2ch;
-  margin: 0.5lh 0;
+  gap: 8px 12px;
+  margin: 0 0 14px;
 }
 .snippet pre {
   margin: 0;
-}
-.phosphor {
-  margin-top: 1lh;
-  padding-top: 0.5lh;
-  border-top: 1px dashed var(--dim);
-  color: var(--dim);
-}
-.phosphor button {
-  margin-left: 1ch;
-}
-.phosphor button:not([aria-pressed="true"]) {
-  color: var(--ink);
 }
 
 input[type="search"],
@@ -500,90 +566,92 @@ textarea {
   -webkit-appearance: none;
   appearance: none;
   max-width: 100%;
-  padding: 0 1ch;
-  border: 1px solid var(--dim);
-  background: var(--bg);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--bg);
   color: var(--ink);
-  text-shadow: inherit;
+  font-size: 15px;
 }
 ::-webkit-search-decoration {
   -webkit-appearance: none;
 }
-/* The arrow a menu is known by: two triangles, side by side. */
+/* The arrowhead a menu is known by: two triangles, side by side. */
 select {
-  padding-right: 3ch;
-  background:
-    linear-gradient(45deg, transparent 50%, var(--ink) 0) right 1.5ch top 55% / 0.5ch 0.5ch no-repeat,
-    linear-gradient(-45deg, transparent 50%, var(--ink) 0) right 1ch top 55% / 0.5ch 0.5ch no-repeat,
-    var(--bg);
-}
-/* The list a menu drops, where the browser lets a page colour it. */
-option {
-  background: var(--bg);
-  color: var(--ink);
+  padding-right: 30px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--mute) 0),
+    linear-gradient(-45deg, transparent 50%, var(--mute) 0);
+  background-position:
+    right 15px top 55%,
+    right 10px top 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 textarea {
   display: block;
-  width: 80ch;
-  max-width: 100%;
-  margin: 0.25lh 0;
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.4;
   resize: vertical;
 }
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 1px solid var(--ink);
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
   outline-offset: 0;
 }
 ::placeholder {
-  color: var(--dim);
+  color: var(--mute);
   opacity: 1;
 }
 label {
-  color: var(--dim);
+  color: var(--mute);
+  font-size: 15px;
 }
-/*
- * The check's form: what to paste, the box for it, and a line of buttons. It is as wide as what
- * it says to paste, and the box and the buttons run its width.
- */
+/* The check's form: what to paste, the box for it, and a line of buttons the width of the box. */
 #check-form {
-  width: fit-content;
-  max-width: 100%;
-  margin: 0.5lh 0;
+  max-width: 720px;
+  margin: 16px 0;
 }
 #check-form > label {
   display: block;
+  margin-bottom: 6px;
   color: inherit;
+  font-size: inherit;
 }
-#check-form textarea {
-  width: 100%;
+#check-form .actions {
+  margin: 10px 0 0;
 }
 #check-examples {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25lh 1ch;
-  color: var(--dim);
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--mute);
+  font-size: 15px;
 }
 input[type="checkbox"] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 1.6ch;
-  height: 0.65lh;
-  margin: 0 0.5ch 0 0;
-  border: 1px solid var(--ink);
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 0;
+  accent-color: var(--blue);
   vertical-align: -2px;
 }
-input[type="checkbox"]:checked {
-  background: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--bg);
-}
-/* A choice among a few: every option in sight, the chosen one in reverse. */
+/* A choice among a few: every option in sight as a pill, the chosen one filled in. */
 .choice {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25lh 1ch;
-  color: var(--dim);
+  align-items: center;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 15px;
+}
+.choice > span {
+  margin-right: 4px;
 }
 input[type="radio"] {
   position: absolute;
@@ -591,22 +659,25 @@ input[type="radio"] {
   pointer-events: none;
 }
 .choice label {
-  padding: 0 1ch;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
   color: var(--ink);
-  outline: 1px solid var(--dim);
-  outline-offset: -1px;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 .choice label:hover {
-  color: var(--hi);
+  border-color: var(--blue);
 }
 .choice label:has(:checked) {
-  background: var(--ink);
+  border-color: var(--logo);
+  background: var(--logo);
   color: var(--bg);
-  text-shadow: none;
 }
 .choice label:has(:focus-visible) {
-  outline: 2px solid var(--hi);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 #coverage-controls,
 #coverage-controls p,
@@ -614,36 +685,47 @@ input[type="radio"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25lh 3ch;
+  gap: 10px 24px;
+  max-width: none;
   margin: 0;
 }
+#coverage-controls {
+  margin-bottom: 16px;
+}
+#logs-controls {
+  margin: 18px 0 12px;
+}
 #logs-controls input {
-  width: 36ch;
+  width: 280px;
 }
 progress {
   -webkit-appearance: none;
   appearance: none;
-  width: 30ch;
-  height: 0.6lh;
-  border: 1px solid var(--dim);
-  background: none;
+  width: 240px;
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--line);
   vertical-align: middle;
 }
 progress::-webkit-progress-bar {
-  background: none;
+  background: var(--line);
 }
 progress::-webkit-progress-value {
-  background: var(--ink);
+  background: var(--blue);
 }
 progress::-moz-progress-bar {
-  background: var(--ink);
+  background: var(--blue);
 }
 
 /* ------------------------------------------------------------------------- tables */
 
 table {
-  margin: 0.5lh 0;
+  margin: 10px 0;
   border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.4;
 }
 /* A table wider than the page has room for scrolls sideways in a box of its own. */
 .scroll {
@@ -660,74 +742,71 @@ table {
 }
 .caption {
   margin-bottom: 0;
-  color: var(--dim);
+  color: var(--mute);
+  font-size: 15px;
+}
+th,
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
 }
 th {
-  padding: 0 2ch 0 0;
-  border-bottom: 1px dashed var(--dim);
-  font-weight: normal;
-  text-align: left;
+  border-bottom: 2px solid var(--logo);
+  color: var(--mute);
+  font-weight: 600;
   vertical-align: bottom;
-  text-transform: uppercase;
-  color: var(--dim);
 }
 th button {
-  text-transform: inherit;
-}
-/* The sort marker, level with the middle of the capitals beside it. */
-th .icon {
-  vertical-align: 3px;
+  cursor: pointer;
 }
 th button:hover,
 th[aria-sort="ascending"] button,
 th[aria-sort="descending"] button {
-  background: none;
-  color: var(--hi);
+  color: var(--ink);
 }
 td {
-  padding: 0 2ch 0 0;
-  vertical-align: top;
   white-space: nowrap;
 }
 /* The one kind of cell that runs long enough to be worth wrapping. */
 td.may-wrap {
-  min-width: 32ch;
+  min-width: 280px;
   white-space: normal;
 }
 .n {
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 @media (hover: hover) {
   tbody tr:not(.detail):hover {
-    background: color-mix(in srgb, var(--ink) 14%, transparent);
+    background: var(--raised);
   }
 }
 /* Rows a finger can tell apart. */
 @media (pointer: coarse) {
   #logs-body > .scroll > table > tbody > tr:not(.detail) > td,
   #files-body > .scroll > table > tbody > tr:not(.detail) > td {
-    padding-top: 3px;
-    padding-bottom: 3px;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 }
-/* An opened row, and what it opened, hang from one rule down the left. */
+/* An opened row, and what it opened, stand on one tinted ground and hang from one rule down the left. */
 tr.open > td {
-  color: var(--hi);
+  border-bottom-color: transparent;
+  background: var(--panel);
 }
 tr.open > td:first-child,
 tr.detail > td {
-  box-shadow: inset 3px 0 0 var(--ink);
-}
-/* Every row keeps clear of where that rule goes, so that opening one moves nothing. */
-#logs-body > .scroll > table > * > tr > :first-child,
-#files-body > .scroll > table > * > tr > :first-child {
-  padding-left: 1.5ch;
+  box-shadow: inset 3px 0 0 var(--blue);
 }
 #logs-body > .scroll > table > tbody > tr.detail > td,
 #files-body > .scroll > table > tbody > tr.detail > td {
-  padding: 0 0 1lh;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-  border-bottom: 1px dashed var(--dim);
+  padding: 0 0 18px;
+  border-bottom: 2px solid var(--line);
+  background: var(--panel);
+  --surface: var(--panel);
+  --raised: var(--bg);
 }
 /*
  * What a row opened is as wide as the page has room for, however wide its table, and stays
@@ -738,160 +817,203 @@ tr.detail > td {
   position: sticky;
   left: 0;
   width: 100cqw;
-  padding: 0 var(--gutter) 0 calc(var(--gutter) + 1ch);
+  padding: 0 18px;
   white-space: normal;
 }
 tr.detail h3 {
-  margin-top: 0.5lh;
-  color: var(--hi);
-  text-transform: none;
+  margin-top: 8px;
 }
 tr.arrived > td {
-  animation: arrive 0.9s steps(1);
+  animation: arrive 1.8s ease-out;
 }
 @keyframes arrive {
-  0%,
-  40% {
-    background: var(--ink);
-    color: var(--bg);
-    text-shadow: none;
-  }
-  20%,
-  60% {
-    background: none;
-    color: inherit;
+  from {
+    background-color: color-mix(in srgb, var(--blue) 40%, transparent);
   }
 }
-.status:not(.current),
-.answer.revoked,
-.headline strong,
-.verdict strong {
-  padding: 0 0.5ch;
-  background: var(--ink);
-  color: var(--bg);
-  text-shadow: none;
+/* A log's coverage status, with the colour it has in the bars above the table. */
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--fill-0);
 }
-.status.ended {
+.status.lagging::before {
+  background: var(--fill-1);
+}
+.status.stalled::before {
+  background: var(--fill-2);
+}
+.status.ended::before {
+  background: var(--fill-3);
+}
+.status.dropped::before {
   background: none;
-  color: var(--dim);
-  outline: 1px solid var(--dim);
-  outline-offset: -1px;
+  box-shadow: inset 0 0 0 1.5px var(--mute);
 }
+.answer.revoked {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------------- outcomes */
+
 /*
- * The mirror's state and a check's outcome, each a lit plate at the size of the figures: twice
- * the font's own.
+ * The mirror's state and a check's outcome: a seal with a mark on it, as upki's pages mark what
+ * is done, and beside it the outcome in the type of a heading.
  */
 .headline,
 .verdict {
-  font-size: 32px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: none;
+  margin: 18px 0 12px;
+  font: 700 clamp(22px, 2.6vw, 28px) / 1.15 var(--display);
+  letter-spacing: -0.02em;
 }
 .headline strong,
 .verdict strong {
-  display: inline-block;
-  box-shadow: 0 0 12px var(--glow);
+  font-weight: inherit;
 }
-.headline .icon,
-.verdict .icon {
-  margin-right: 0.75ch;
+.seal {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(#6fa232, #1e933e);
+  color: #fff;
 }
-/* What is wrong is brighter. A revocation is framed as well, as a stamp is. */
-.headline:not(.synced) strong,
-.verdict.revoked strong,
-.verdict.inconsistent strong,
-.verdict.failed strong {
-  background: var(--hi);
+/* On the navy band a seal is ringed in white, as the logo's is. */
+.deep .seal {
+  width: 46px;
+  height: 46px;
+  border: 3px solid #fff;
 }
-.verdict.revoked strong {
-  outline: 2px solid var(--hi);
-  outline-offset: 3px;
+/* What wants attention is amber. */
+.headline.lapsed .seal,
+.headline.partial .seal,
+.verdict.inconsistent .seal,
+.verdict.failed .seal {
+  background: linear-gradient(#e0941a, #b45f06);
 }
-/* An outcome that says nothing either way is not lit. */
-.verdict.not_enrolled strong,
-.verdict.not_covered strong,
-.verdict.unchecked strong {
+/* What has failed, and a revocation, are red. */
+.headline.unreadable .seal,
+.headline.failed .seal,
+.verdict.revoked .seal {
+  background: linear-gradient(#d9534a, #b3261e);
+}
+/* An outcome that says nothing either way is an outline. */
+.verdict.not_enrolled .seal,
+.verdict.not_covered .seal,
+.verdict.unchecked .seal {
+  border: 3px dashed var(--mute);
   background: none;
-  box-shadow: none;
   color: var(--ink);
-  text-shadow: inherit;
-  outline: 1px dashed var(--ink);
-  outline-offset: -1px;
 }
 /* What is said of an outcome may begin with a message that came in lower case. */
 .said::first-letter {
   text-transform: uppercase;
-}
-/* What is wrong asks to be looked at. */
-.headline:not(.synced) .icon {
-  animation: blink 1s steps(1) infinite;
-}
-@keyframes blink {
-  50% {
-    visibility: hidden;
-  }
 }
 
 /* ------------------------------------------------------------------------- figures */
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(26ch, 1fr));
-  gap: 1lh 0;
-  margin: 1lh 0;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 22px 0 18px;
 }
 .tile {
   display: flex;
   flex-direction: column;
-  padding: 0 2ch;
-  border-left: 1px dashed var(--dim);
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.45;
 }
 .tile-label {
-  color: var(--dim);
-  text-transform: uppercase;
+  font-weight: 600;
 }
 .tile b {
-  /* Twice the font's own size, where its pixels land squarely. */
-  font-size: 32px;
-  line-height: 1.2;
+  margin: 2px 0;
+  color: var(--ink);
+  font: 700 clamp(26px, 3vw, 34px) / 1.15 var(--display);
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------------- charts */
 
-/* The fills that stand in for a second colour, in the order a chart hands them out. */
-.fill-0,
-.swatch.later {
-  background: var(--ink);
+/* A chart's parts, in the order it hands them out. */
+.fill-0 {
+  background: var(--fill-0);
 }
-.fill-1,
-.swatch.first {
-  background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0/4px 4px;
+.fill-1 {
+  background: var(--fill-1);
 }
 .fill-2 {
-  background: radial-gradient(var(--ink) 1px, transparent 1.3px) 0 0/4px 4px;
-  box-shadow: inset 0 0 0 1px var(--dim);
+  background: var(--fill-2);
 }
 .fill-3 {
-  background: repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px);
-  box-shadow: inset 0 0 0 1px var(--dim);
+  background: var(--fill-3);
 }
 .fill-4 {
-  box-shadow: inset 0 0 0 1px var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.piece-0 {
+  background: var(--piece-0);
+}
+.piece-1 {
+  background: var(--piece-1);
+}
+.piece-2 {
+  background: var(--piece-2);
+}
+.piece-3 {
+  background: var(--piece-3);
+}
+.piece-4 {
+  background: var(--piece-4);
 }
 .swatch {
   display: inline-block;
-  width: 2ch;
-  height: 0.55lh;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.swatch.first {
+  background: color-mix(in srgb, var(--blue) 45%, var(--bg));
+}
+.swatch.later {
+  background: var(--blue);
 }
 .swatch.uncovered {
+  width: 18px;
   height: 0;
-  border-top: 2px dotted var(--dim);
+  border-top: 2px dotted var(--mute);
+  border-radius: 0;
   vertical-align: middle;
 }
 
+.split {
+  margin: 0 0 4px;
+}
 .split-bar {
   display: flex;
   gap: 2px;
-  height: 1lh;
+  height: 14px;
+}
+.split-bar i {
+  border-radius: 2px;
 }
 .split-bar .pick {
   cursor: pointer;
@@ -902,22 +1024,25 @@ tr.arrived > td {
 .split ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 2ch;
-  margin: 0;
+  gap: 2px 20px;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
+  font-size: 15px;
 }
 
 .rank {
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: 15px;
 }
 .rank li {
   display: grid;
-  grid-template-columns: 17ch 1fr 3ch;
-  gap: 2ch;
+  grid-template-columns: 150px 1fr 28px;
+  gap: 14px;
   align-items: center;
+  padding: 1px 0;
 }
 .rank li > :first-child {
   justify-self: start;
@@ -925,42 +1050,50 @@ tr.arrived > td {
 .rank-bar {
   display: flex;
   gap: 2px;
-  height: 0.6lh;
+  height: 10px;
 }
 .rank-bar i {
   min-width: 3px;
+  border-radius: 2px;
 }
 #logs-breakdown {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 6ch;
-  margin-bottom: 1lh;
+  gap: 0 56px;
+  margin-bottom: 18px;
 }
+/* What a division is by: a label over its bar, in the type of a table's headings. */
 #logs-breakdown h3 {
-  margin-top: 0.5lh;
+  margin: 14px 0 6px;
+  color: var(--mute);
+  font:
+    600 14.5px / 1.4 "Ubuntu Sans",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
 }
 
 .columns {
   display: grid;
   grid-template-columns: max-content 1fr;
-  grid-template-rows: 7lh 1lh;
-  column-gap: 1ch;
-  margin: 1.5lh 0 1lh;
+  grid-template-rows: 170px 24px;
+  column-gap: 8px;
+  margin: 30px 0 18px;
+  font-size: 13px;
 }
 .columns-scale {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  text-align: right;
+  color: var(--mute);
   line-height: 1;
-  color: var(--dim);
+  text-align: right;
 }
 .columns-plot {
   display: flex;
   gap: 3px;
-  border-left: 1px solid var(--dim);
-  border-bottom: 1px solid var(--dim);
-  background: linear-gradient(color-mix(in srgb, var(--dim) 45%, transparent) 0 0) 0 50%/100% 1px no-repeat;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(var(--line) 0 0) 0 50%/100% 1px no-repeat;
 }
 .column {
   position: relative;
@@ -975,22 +1108,21 @@ tr.arrived > td {
   width: 100%;
   min-height: 1px;
   height: calc(var(--share) * 100%);
-  background: var(--ink);
+  border-radius: 2px 2px 0 0;
+  background: var(--blue);
 }
 .column.marked i {
-  background: var(--hi);
-  box-shadow: 0 0 8px var(--glow);
+  background: var(--green);
 }
 @media (hover: hover) {
   .column:hover i {
-    background: var(--hi);
-    box-shadow: 0 0 8px var(--glow);
+    background: var(--green);
   }
 }
 .column b {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--share) * 100% + 2px);
+  bottom: calc(var(--share) * 100% + 3px);
   transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
@@ -998,7 +1130,8 @@ tr.arrived > td {
 .columns-ticks {
   position: relative;
   grid-column: 2;
-  color: var(--dim);
+  padding-top: 4px;
+  color: var(--mute);
 }
 .columns-ticks span {
   position: absolute;
@@ -1022,52 +1155,61 @@ tr.arrived > td {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 4ch;
-  color: var(--dim);
+  gap: 2px 28px;
+  max-width: none;
+  color: var(--mute);
+  font-size: 15px;
 }
-/* What was picked is described on a line that stays at the foot of the screen, as far as the chart runs. */
+/* What was picked is described on a line that stays at the foot of the window, as far as the chart runs. */
 #coverage-selection {
   position: sticky;
   bottom: 0;
   z-index: 3;
-  margin: 0 calc(-1 * var(--gutter));
-  padding: 0.25lh var(--gutter);
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
   background: var(--bg);
-  border-top: 1px solid var(--dim);
+  font-size: 15px;
 }
 #coverage-selection p {
+  max-width: none;
   margin: 0;
 }
 /* The button that clears it keeps to the end of the first line, however far the rest runs. */
 #coverage-selection .actions {
   flex-wrap: nowrap;
 }
+#coverage-selection button {
+  flex: none;
+}
 .coverage {
   display: block;
-  /* The font's own size: the chart is mostly small text. */
-  font-size: 16px;
+  font-size: 13px;
 }
 .coverage text {
   fill: var(--ink);
 }
-.coverage .group,
-.coverage .marker text,
-.coverage .picked-label,
-.coverage a:hover text {
-  fill: var(--hi);
+.coverage .group {
+  font-weight: 700;
 }
 .coverage a text {
+  fill: var(--ink);
+}
+.coverage a:hover text {
+  fill: var(--blue);
   text-decoration: underline;
 }
 .coverage .axis text {
-  fill: var(--dim);
+  fill: var(--mute);
 }
 .coverage .axis line {
-  stroke: var(--dim);
-  opacity: 0.35;
+  stroke: var(--line);
+}
+.coverage .marker text,
+.coverage .picked-label {
+  font-weight: 600;
 }
 .coverage .marker line {
-  stroke: var(--hi);
+  stroke: var(--ink);
   stroke-dasharray: 3 3;
 }
 .coverage .halo {
@@ -1081,57 +1223,45 @@ tr.arrived > td {
 }
 @media (hover: hover) {
   .coverage .row:hover .band {
-    fill: color-mix(in srgb, var(--ink) 13%, transparent);
+    fill: var(--panel);
   }
 }
-/* The row a link from the logs table asked for: ruled off, its name in reverse. */
+/* The row a link from the logs table asked for: tinted and ruled off, its name in heavier type. */
 .coverage .row.marked .band {
-  fill: color-mix(in srgb, var(--ink) 20%, transparent);
-  stroke: var(--hi);
+  fill: color-mix(in srgb, var(--blue) 12%, transparent);
+  stroke: var(--blue);
   shape-rendering: crispEdges;
 }
-.coverage .row.marked .ground {
-  fill: var(--hi);
-}
-.coverage .row.marked a text,
-.coverage .row.marked a:hover text {
-  fill: var(--bg);
+.coverage .row.marked a text {
+  font-weight: 700;
 }
 .coverage .row.arrived .band {
-  animation: arrive-row 1.5s steps(1);
+  animation: arrive-row 1.8s ease-out;
 }
 @keyframes arrive-row {
-  0%,
-  28%,
-  56% {
-    fill: color-mix(in srgb, var(--ink) 65%, transparent);
-  }
-  14%,
-  42%,
-  70% {
-    fill: transparent;
+  from {
+    fill: color-mix(in srgb, var(--blue) 55%, transparent);
   }
 }
-/* While it flashes, every other row stands back. */
+/* While it arrives, every other row stands back. */
 .coverage:has(.row.arrived) .row:not(.arrived) .block {
-  animation: stand-back 2.4s steps(1);
+  animation: stand-back 2.4s ease-in;
 }
 @keyframes stand-back {
   from {
     opacity: 0.3;
   }
 }
-/* A bar is one run of blocks, a file to a block: the first shaded, the rest solid. */
+/* A bar is one run of blocks, a file to a block: the first pale, the rest in full colour. */
 .coverage .block {
   cursor: pointer;
   shape-rendering: crispEdges;
 }
 .coverage .block.first {
-  fill: url(#coverage-dither);
+  fill: color-mix(in srgb, var(--blue) 45%, var(--bg));
 }
-.coverage .block.later,
-.coverage pattern rect {
-  fill: var(--ink);
+.coverage .block.later {
+  fill: var(--blue);
 }
 /* Where one block ends and the next begins, a nick out of the foot of the bar. */
 .coverage .notch {
@@ -1139,20 +1269,25 @@ tr.arrived > td {
   shape-rendering: crispEdges;
   pointer-events: none;
 }
+/* What a file added, in every log, turns green when one of its blocks is pointed at or picked. */
 .coverage .block.lit,
 .coverage .block.picked {
-  fill: var(--hi);
+  fill: var(--green);
 }
 /* With a file picked, the rest stand back, and pointing at another only brings it forward. */
 .coverage.has-selection .block:not(.picked) {
   opacity: 0.4;
 }
-.coverage.has-selection .block.lit:not(.picked) {
-  fill: var(--ink);
+.coverage.has-selection .block.first.lit:not(.picked) {
+  fill: color-mix(in srgb, var(--blue) 45%, var(--bg));
+  opacity: 1;
+}
+.coverage.has-selection .block.later.lit:not(.picked) {
+  fill: var(--blue);
   opacity: 1;
 }
 .coverage .uncovered {
-  stroke: var(--dim);
+  stroke: var(--mute);
   stroke-width: 2;
   stroke-dasharray: 2 4;
 }
@@ -1163,21 +1298,19 @@ tr.arrived > td {
   top: 0;
   left: 0;
   z-index: 10;
-  max-width: min(90ch, 100vw - 16px);
-  padding: 0 1ch;
-  border: 1px solid var(--ink);
-  background: var(--bg);
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6);
+  max-width: min(560px, 100vw - 16px);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--float);
+  box-shadow: 0 6px 24px var(--shadow);
+  font-size: 14px;
+  line-height: 1.45;
   white-space: pre-wrap;
   pointer-events: none;
 }
 .tip b {
   display: block;
-  margin: 0 -1ch;
-  padding: 0 1ch;
-  background: var(--ink);
-  color: var(--bg);
-  text-shadow: none;
 }
 
 @media (max-width: 900px) {
@@ -1186,7 +1319,6 @@ tr.arrived > td {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .headline:not(.synced) .icon,
   tr.arrived > td,
   .coverage .row.arrived .band,
   .coverage:has(.row.arrived) .row:not(.arrived) .block {

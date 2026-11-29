@@ -36,39 +36,40 @@ export function s(tag, attrs = {}, ...children) {
 }
 
 /**
- * Small pictures drawn on a grid of squares, the way the font's letters are: each is its
- * grid's width and height, and the outline of the squares to fill.
+ * Small pictures in a box of twenty units. Most are drawn with a round pen, the way the tick
+ * in upki's logo is: each is the path the pen follows. A `solid` one is a shape to fill.
  */
 const ICONS = {
-  tick: [9, 7, "M7 0h2v2H8v1H7v1H6v1H5v1H4v1H2V6H1V5H0V3h2v1h2V3h1V2h1V1h1z"],
-  bang: [2, 7, "M0 0h2v4H0zM0 5h2v2H0z"],
-  cross: [
-    7,
-    7,
-    "M0 0h2v1H0zM5 0h2v1H5zM0 1h3v1H0zM4 1h3v1H4zM1 2h5v1H1zM2 3h3v1H2zM1 4h5v1H1zM0 5h3v1H0zM4 5h3v1H4zM0 6h2v1H0zM5 6h2v1H5z",
-  ],
-  query: [5, 7, "M1 0h3v1H1zM0 1h2v1H0zM3 1h2v2H3zM2 3h2v2H2zM2 6h2v1H2z"],
-  up: [5, 3, "M2 0h1v1h1v1h1v1H0V2h1V1h1z"],
-  down: [5, 3, "M0 0h5v1H4v1H3v1H2V2H1V1H0z"],
+  tick: { d: "M4.5 10.5l3.6 3.6 7.4-8" },
+  bang: { d: "M10 4.4v7.2M10 15.5v.1" },
+  cross: { d: "M5.6 5.6l8.8 8.8M14.4 5.6l-8.8 8.8" },
+  query: { d: "M6.9 7.5a3.1 3.1 0 1 1 4.8 2.6c-1.1.7-1.7 1.3-1.7 2.3M10 15.5v.1" },
+  up: { d: "M10 4.5l6.5 10h-13z", solid: true },
+  down: { d: "M10 15.5l6.5-10h-13z", solid: true },
 };
 
 /**
- * One of those pictures, in the colour of the text it sits in, with squares `square` pixels
- * wide. A screen reader passes over it.
+ * One of those pictures, in the colour of the text it sits in and `size` pixels square. A
+ * screen reader passes over it.
  */
-export function icon(name, square = 2) {
-  const [width, height, d] = ICONS[name];
+export function icon(name, size = 10) {
+  const { d, solid } = ICONS[name];
   return s(
     "svg",
     {
-      class: "icon",
-      viewBox: `0 0 ${width} ${height}`,
-      width: square * width,
-      height: square * height,
+      class: solid ? "icon solid" : "icon",
+      viewBox: "0 0 20 20",
+      width: size,
+      height: size,
       "aria-hidden": "true",
     },
     s("path", { d }),
   );
+}
+
+/** A round seal with one of those pictures on it, as upki's pages mark what is done. */
+export function seal(name) {
+  return h("span", { class: "seal" }, icon(name, 24));
 }
 
 const MINUTE = 60_000;

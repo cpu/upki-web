@@ -24,7 +24,7 @@ use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, RootCertStore};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use upki_web::{IssuerNames, IssuerSet, Session};
+use upki_web::{IntermediateCatalog, IssuerNames, IssuerSet, Session};
 use ureq::Agent;
 
 /// Google's list of every CT log it knows, which the page reads as it comes. The page knows
@@ -93,6 +93,10 @@ struct Options {
     /// page's scripts. It is created if need be.
     out_dir: PathBuf,
 
+    /// Intermediate PEM mirror. Defaults to an intermediates directory beside the revocation mirror, if present.
+    #[arg(long)]
+    intermediates_dir: Option<PathBuf>,
+
     /// Timeout in seconds for each HTTP request.
     #[arg(long, default_value_t = 120)]
     http_timeout_secs: u64,
@@ -144,6 +148,15 @@ fn run(options: &Options, sources: &Sources) -> bool {
     // The files are independent, so a source that is down today costs only its own file,
     // which stays as the last run left it. The mirror is read once, for those that go by it.
     let mut mirror = Mirror::open(&options.mirror_dir).map_err(|error| error.to_string());
+    let sibling = options.mirror_dir.with_file_name("intermediates");
+    let intermediates = options
+        .intermediates_dir
+        .as_ref()
+        .or_else(|| sibling.is_dir().then_some(&sibling))
+        .map(|dir| IntermediateCatalog::read(dir));
+    let catalog = intermediates
+        .as_ref()
+        .and_then(|result| result.as_ref().ok());
     let issuers_path = options.out_dir.join(ISSUERS_FILE);
     let mut updates = vec![
         (LOG_LIST_FILE, log_list(&agent, &sources.log_list)),
@@ -155,10 +168,22 @@ fn run(options: &Options, sources: &Sources) -> bool {
                     &sources.certificates,
                     &mirror.issuers,
                     &issuers_path,
+                    catalog,
                 )
             }),
         ),
     ];
+    if let Some(result) = &intermediates {
+        updates.push((
+            "intermediates.json",
+            match result {
+                Ok(catalog) => serde_json::to_vec(catalog)
+                    .map(|json| Update::Replace(json, "indexed intermediate certificates".into()))
+                    .map_err(Into::into),
+                Err(error) => Err(error.to_string().into()),
+            },
+        ));
+    }
     for example in sources.examples {
         let current = options.out_dir.join(example.file);
         let update =
@@ -248,21 +273,36 @@ fn issuers(
     reports: &str,
     wanted: &IssuerSet,
     current: &Path,
+    catalog: Option<&IntermediateCatalog>,
 ) -> Result<Update, Box<dyn Error>> {
     let known = fs::read(current)
         .ok()
         .and_then(|json| IssuerNames::parse(&json).ok());
-    if let Some(known) = known.filter(|known| known.unnamed(wanted) == 0) {
-        return Ok(Update::Keep(format!(
-            "the mirror's {} issuers are among the {} named",
-            wanted.len(),
-            known.len()
-        )));
-    }
-
     let now = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)?
         .as_secs();
+    let mut local = catalog.map(|catalog| catalog.issuer_names("the preload and CCADB", now));
+    if let Some(names) = &mut local {
+        if let Some(known) = &known {
+            names.fill_missing(known.clone());
+        }
+        names.retain(wanted);
+    }
+    if let Some(names) = local
+        .as_ref()
+        .or(known.as_ref())
+        .filter(|n| n.unnamed(wanted) == 0)
+    {
+        let summary = format!("all {} issuer keys named", wanted.len());
+        return if known
+            .as_ref()
+            .is_some_and(|previous| names.same_names(previous))
+        {
+            Ok(Update::Keep(summary))
+        } else {
+            Ok(Update::Replace(names.to_json().into_bytes(), summary))
+        };
+    }
     // Near enough for choosing decades: the report for one not yet begun is merely empty.
     let year = 1970 + now / (365 * 24 * 60 * 60);
     let mut pem = String::new();
@@ -277,6 +317,10 @@ fn issuers(
 
     let (mut names, skipped) = IssuerNames::from_pem(pem.as_bytes(), CERTIFICATES_SOURCE, now)?;
     let found = names.len();
+    if let Some(mut local) = local {
+        local.fill_missing(names);
+        names = local;
+    }
     names.retain(wanted);
     let mut summary = format!(
         "{} of the mirror's {} issuers named, from {found} that CCADB knows",
@@ -594,7 +638,7 @@ fn replace(path: &Path, contents: &[u8]) -> Result<bool, Box<dyn Error>> {
         fs::create_dir_all(dir)?;
     }
     let mut partial = path.as_os_str().to_owned();
-    partial.push(".partial");
+    partial.push(format!(".{}.partial", std::process::id()));
     fs::write(&partial, contents)?;
     fs::rename(&partial, path)?;
     Ok(true)
@@ -640,6 +684,55 @@ mod tests {
         assert_eq!(source.reports(), reports);
         assert_eq!(modified(&list), written);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn catalogs_only_verified_bundles_and_names_local_keys_without_a_report() {
+        use rustls::pki_types::{CertificateDer, pem::PemObject};
+        use sha2::{Digest, Sha256};
+
+        let dir = scratch("preload");
+        let options = options(&dir);
+        let preload = dir.join("intermediates");
+        fs::create_dir(&preload).unwrap();
+        let der = CertificateDer::pem_slice_iter(CHAIN.as_bytes())
+            .nth(1)
+            .unwrap()
+            .unwrap();
+        let fingerprint = hex_digest(&der);
+        let filename = format!("{}.pem", &fingerprint[..2]);
+        let pem = pem(&der);
+        let entry =
+            json!({"filename": filename, "size": pem.len(), "hash": hex_digest(pem.as_bytes())});
+        fs::write(
+            preload.join("manifest.json"),
+            json!({"generated_at": 1, "files": [entry]}).to_string(),
+        )
+        .unwrap();
+        fs::write(preload.join(&filename), &pem).unwrap();
+        let names = IssuerNames::from_pem(pem.as_bytes(), "", 0)
+            .unwrap()
+            .0
+            .to_json();
+        let names: Value = serde_json::from_str(&names).unwrap();
+        let key = names["issuers"].as_object().unwrap().keys().next().unwrap();
+        mirror(&options.mirror_dir, &[unhex(key).try_into().unwrap()]);
+        let source = serve(Some(LOG_LIST));
+        assert!(run(&options, &source.sources));
+        assert_eq!(source.reports(), 0);
+        let path = options.out_dir.join("intermediates.json");
+        let written = fs::read(&path).unwrap();
+        let catalog: Value = serde_json::from_slice(&written).unwrap();
+        assert_eq!(catalog["certificates"][&fingerprint]["spki_sha256"], *key);
+        assert!(catalog["keys"][key].is_string());
+        fs::write(preload.join(filename), "").unwrap();
+        assert!(!run(&options, &source.sources));
+        assert_eq!(fs::read(path).unwrap(), written);
+        fs::remove_dir_all(dir).unwrap();
+
+        fn hex_digest(bytes: &[u8]) -> String {
+            format!("{:x}", Sha256::digest(bytes))
+        }
     }
 
     #[test]
@@ -776,6 +869,7 @@ mod tests {
         Options {
             mirror_dir: dir.join("mirror"),
             out_dir: dir.join("extra"),
+            intermediates_dir: None,
             http_timeout_secs: 10,
         }
     }

@@ -13,6 +13,7 @@ mod check;
 mod error;
 mod head;
 mod inspect;
+mod intermediates;
 mod issuers;
 mod logs;
 mod manifest;
@@ -21,5 +22,6 @@ mod session;
 mod types;
 
 pub use error::Error;
+pub use intermediates::IntermediateCatalog;
 pub use issuers::{IssuerNames, IssuerSet};
 pub use session::Session;

@@ -19,7 +19,7 @@ use crate::types::Id32;
 
 /// Who the issuers in a mirror's filter files are, as far as is known. This is the JSON
 /// document itself, so writing it and reading it share one definition.
-#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct IssuerNames {
     /// When the document was built, in seconds since the Unix epoch.
     pub(crate) generated_at: u64,
@@ -30,7 +30,7 @@ pub struct IssuerNames {
 }
 
 /// A map rather than a bare string, so that more can be said later without breaking readers.
-#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 struct IssuerName {
     /// The subject of the issuer's certificate. A key certified more than once, as a
     /// cross-signed one is, takes its newest certificate's.
@@ -61,18 +61,38 @@ impl IssuerNames {
             return Err("no certificates could be read from the input".into());
         }
 
+        Ok((Self::from_subjects(found, source, generated_at), skipped))
+    }
+
+    pub(crate) fn from_subjects(
+        subjects: impl IntoIterator<Item = (i64, Id32, String)>,
+        source: &str,
+        generated_at: u64,
+    ) -> Self {
+        let mut found: Vec<_> = subjects.into_iter().collect();
         // Oldest first, so that a key's newest certificate is the one whose subject sticks.
         found.sort();
         let mut issuers = BTreeMap::new();
         for (_, id, subject) in found {
             issuers.insert(id, IssuerName { subject });
         }
-        let names = Self {
+        Self {
             generated_at,
             source: source.to_string(),
             issuers,
-        };
-        Ok((names, skipped))
+        }
+    }
+
+    /// Fill gaps using a previous output or the broader CCADB report.
+    pub fn fill_missing(&mut self, other: Self) {
+        for (id, name) in other.issuers {
+            self.issuers.entry(id).or_insert(name);
+        }
+    }
+
+    /// Whether two outputs describe the same keys, names and source.
+    pub fn same_names(&self, other: &Self) -> bool {
+        self.issuers == other.issuers && self.source == other.source
     }
 
     pub fn parse(json: &[u8]) -> Result<Self, Error> {

@@ -228,6 +228,12 @@
               path, and upki checks revocation against its local cache.
             </p>
             <p>
+              Browser checks are slower because this page first reads every clubcard header over the network.
+              A native upki client uses its local
+              <a href="https://c2sp.org/upki-revocation@v1.0.0#index-file-format"><code>index.bin</code></a>
+              to go straight to the relevant clubcards.
+            </p>
+            <p>
               This page identifies the signing key by verifying the leaf certificate’s signature with a
               supplied issuer or a key from the mirror’s intermediate catalog. A revocation result does not
               establish a trusted path, hostname match, or validity at the time of the check.

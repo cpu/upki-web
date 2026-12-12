@@ -9,3 +9,4 @@
 /site/upki-web/extra/
 # A local copy of a mirror, from `just fetch-mirror`.
 /mirror/
+/intermediates/

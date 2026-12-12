@@ -36,7 +36,7 @@
         # The landing page as static files to serve from a web root: index.html and a
         # upki-web folder. `mirror` is where the mirror directory is, relative to that root.
         # For somewhere else, use `site.override { mirror = "..."; }`.
-        site = pkgs.lib.makeOverridable ({ mirror }: rustPackage pkgs {
+        site = pkgs.lib.makeOverridable ({ mirror, intermediates }: rustPackage pkgs {
           pname = "upki-web-site";
           src = source pkgs [ ./justfile ./site ];
           nativeBuildInputs = [ pkgs.binaryen pkgs.just pkgs.lld pkgs.llvmPackages.clang-unwrapped pkgs.llvmPackages.llvm ];
@@ -48,11 +48,11 @@
           '';
           installPhase = ''
             runHook preInstall
-            just --no-deps install "$out" ${pkgs.lib.escapeShellArg mirror}
+            just --no-deps install "$out" ${pkgs.lib.escapeShellArg mirror} ${pkgs.lib.escapeShellArg intermediates}
             runHook postInstall
           '';
           meta.description = "A landing page for upki revocation mirrors, as static files";
-        }) { mirror = "revocation/"; };
+        }) { mirror = "revocation/"; intermediates = "intermediates/"; };
 
         # The tool that fetches the page's optional extra data, to run from a timer.
         upki-web-extra = rustPackage pkgs {

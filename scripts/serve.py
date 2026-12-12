@@ -19,16 +19,17 @@ MIRROR_PREFIX = "/revocation/"
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, site: Path, mirror: Path, ranges: bool, **kwargs):
+    def __init__(self, *args, site: Path, mirror: Path, intermediates: Path, ranges: bool, **kwargs):
         self.site = site
-        self.mirror = mirror
+        self.datasets = {MIRROR_PREFIX: mirror, "/intermediates/": intermediates}
         self.ranges = ranges
         super().__init__(*args, directory=str(site), **kwargs)
 
     def translate_path(self, path: str) -> str:
-        if path.startswith(MIRROR_PREFIX):
-            self.directory = str(self.mirror)
-            return super().translate_path("/" + path[len(MIRROR_PREFIX) :])
+        for prefix, directory in self.datasets.items():
+            if path.startswith(prefix):
+                self.directory = str(directory)
+                return super().translate_path("/" + path[len(prefix) :])
         self.directory = str(self.site)
         return super().translate_path(path)
 
@@ -67,6 +68,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--site", default="site", type=Path, help="the landing page's files")
     parser.add_argument("--mirror", default="mirror", type=Path, help="a mirror directory")
+    parser.add_argument("--intermediates", default="intermediates", type=Path, help="intermediate PEM mirror")
     parser.add_argument("--port", default=8080, type=int)
     parser.add_argument(
         "--no-ranges",
@@ -79,7 +81,7 @@ def main() -> int:
         print(f"{args.mirror} has no manifest.json, so it is not a mirror directory", file=sys.stderr)
         return 1
 
-    handler = partial(Handler, site=args.site, mirror=args.mirror, ranges=not args.no_ranges)
+    handler = partial(Handler, site=args.site, mirror=args.mirror, intermediates=args.intermediates, ranges=not args.no_ranges)
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
         print(f"serving {args.site} at http://127.0.0.1:{args.port}/, with {args.mirror} under {MIRROR_PREFIX}")
         try:

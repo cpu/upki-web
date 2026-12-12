@@ -38,7 +38,7 @@ smoke port="8089": build
 
 # Bring ./mirror up to date with a mirror to develop against: `--url URL` for one other than the default
 fetch-mirror *args:
-    python3 scripts/fetch_mirror.py --out mirror {{args}}
+    python3 scripts/fetch_mirror.py --out mirror --intermediates-out intermediates {{args}}
     # The extra data is optional, so a source of it being down does not fail the copy.
     -just extra
 
@@ -52,9 +52,11 @@ dev port="8080": build
     python3 scripts/serve.py --port {{port}}
 
 # Install the page into a web root, whose mirror directory is at `mirror` relative to it
-install dir mirror="revocation/": build
+install dir mirror="revocation/" intermediates="intermediates/": build
     mkdir -p {{quote(dir)}}/upki-web
-    sed "s|<meta name=\"upki-mirror\" content=\"[^\"]*\"|<meta name=\"upki-mirror\" content=\"$(printf '%s' {{quote(mirror)}} | sed 's/[&|\\]/\\&/g')\"|" site/index.html > {{quote(dir)}}/index.html
+    sed \
+        -e "s|<meta name=\"upki-mirror\" content=\"[^\"]*\"|<meta name=\"upki-mirror\" content=\"$(printf '%s' {{quote(mirror)}} | sed 's/[&|\\]/\\&/g')\"|" \
+        -e "s|<meta name=\"upki-intermediates\" content=\"[^\"]*\"|<meta name=\"upki-intermediates\" content=\"$(printf '%s' {{quote(intermediates)}} | sed 's/[&|\\]/\\&/g')\"|" site/index.html > {{quote(dir)}}/index.html
     grep -qF 'name="upki-mirror" content="'{{quote(mirror)}}'"' {{quote(dir)}}/index.html
     cp site/upki-web/*.js site/upki-web/*.css site/upki-web/upki_web.wasm {{quote(dir)}}/upki-web/
     cp -r site/upki-web/fonts {{quote(dir)}}/upki-web/

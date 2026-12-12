@@ -152,7 +152,7 @@ fn run(options: &Options, sources: &Sources) -> bool {
     let intermediates = options
         .intermediates_dir
         .as_ref()
-        .or_else(|| sibling.is_dir().then_some(&sibling))
+        .or_else(|| sibling.join("manifest.json").is_file().then_some(&sibling))
         .map(|dir| IntermediateCatalog::read(dir));
     let catalog = intermediates
         .as_ref()

@@ -218,6 +218,7 @@ fn opened(mirror: &mut Result<Mirror, String>) -> Result<&mut Mirror, Box<dyn Er
 /// nothing for it to hold.
 enum Update {
     Replace(Vec<u8>, String),
+    Partial(Vec<u8>, String),
     Keep(String),
     Remove(String),
 }
@@ -232,6 +233,10 @@ impl Update {
                     true => Ok(summary),
                     false => Ok(format!("unchanged, {summary}")),
                 }
+            }
+            Self::Partial(contents, reason) => {
+                replace(path, &contents)?;
+                Err(reason.into())
             }
             Self::Keep(summary) => Ok(format!("unchanged, {summary}")),
             Self::Remove(reason) => match fs::remove_file(path) {
@@ -303,19 +308,29 @@ fn issuers(
             Ok(Update::Replace(names.to_json().into_bytes(), summary))
         };
     }
-    // Near enough for choosing decades: the report for one not yet begun is merely empty.
-    let year = 1970 + now / (365 * 24 * 60 * 60);
-    let mut pem = String::new();
-    for decade in (FIRST_DECADE..=year).step_by(10) {
-        let report = fetch(agent, &format!("{reports}{decade}"))?;
-        for row in csv::Reader::from_reader(report.as_slice()).deserialize::<Certificate>() {
-            let row = row.map_err(|e| format!("cannot read CCADB's report for {decade}: {e}"))?;
-            pem.push_str(&row.pem);
-            pem.push('\n');
+    let (mut names, skipped) = match report_names(agent, reports, now) {
+        Ok(names) => names,
+        Err(error) => {
+            // CCADB may be unavailable on the very first run. Publish the names we already
+            // have, including cached names for enrolled keys, and report the failed refresh.
+            if let Some(names) = local
+                && !names.is_empty()
+                && !known
+                    .as_ref()
+                    .is_some_and(|previous| names.same_names(previous))
+            {
+                return Ok(Update::Partial(
+                    names.to_json().into_bytes(),
+                    format!(
+                        "published {} of {} issuer names. CCADB refresh failed: {error}",
+                        names.len(),
+                        wanted.len()
+                    ),
+                ));
+            }
+            return Err(error);
         }
-    }
-
-    let (mut names, skipped) = IssuerNames::from_pem(pem.as_bytes(), CERTIFICATES_SOURCE, now)?;
+    };
     let found = names.len();
     if let Some(mut local) = local {
         local.fill_missing(names);
@@ -331,6 +346,30 @@ fn issuers(
         summary.push_str(&format!(", {skipped} certificates could not be parsed"));
     }
     Ok(Update::Replace(names.to_json().into_bytes(), summary))
+}
+
+fn report_names(
+    agent: &Agent,
+    reports: &str,
+    now: u64,
+) -> Result<(IssuerNames, usize), Box<dyn Error>> {
+    // Near enough for choosing decades: the report for one not yet begun is merely empty.
+    let year = 1970 + now / (365 * 24 * 60 * 60);
+    let mut pem = String::new();
+    for decade in (FIRST_DECADE..=year).step_by(10) {
+        let report = fetch(agent, &format!("{reports}{decade}"))?;
+        for row in csv::Reader::from_reader(report.as_slice()).deserialize::<Certificate>() {
+            let row = row.map_err(|e| format!("cannot read CCADB's report for {decade}: {e}"))?;
+            pem.push_str(&row.pem);
+            pem.push('\n');
+        }
+    }
+
+    Ok(IssuerNames::from_pem(
+        pem.as_bytes(),
+        CERTIFICATES_SOURCE,
+        now,
+    )?)
 }
 
 /// The one column of CCADB's report this tool reads.
@@ -687,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn catalogs_only_verified_bundles_and_names_local_keys_without_a_report() {
+    fn catalogs_verified_bundles_and_names_local_keys_without_a_ccadb_report() {
         use rustls::pki_types::{CertificateDer, pem::PemObject};
         use sha2::{Digest, Sha256};
 
@@ -725,6 +764,19 @@ mod tests {
         let catalog: Value = serde_json::from_slice(&written).unwrap();
         assert_eq!(catalog["certificates"][&fingerprint]["spki_sha256"], *key);
         assert!(catalog["keys"][key].is_string());
+        // A first run with one local and one unknown issuer publishes the local name even
+        // if the broader report is unavailable.
+        let names_path = options.out_dir.join(ISSUERS_FILE);
+        fs::remove_file(&names_path).unwrap();
+        mirror(
+            &options.mirror_dir,
+            &[unhex(key).try_into().unwrap(), [42; 32]],
+        );
+        let mut unavailable = serve(Some(LOG_LIST));
+        unavailable.sources.certificates = format!("{}/missing/", unavailable.sources.log_list);
+        assert!(!run(&options, &unavailable.sources));
+        let names: Value = serde_json::from_slice(&fs::read(&names_path).unwrap()).unwrap();
+        assert!(names["issuers"][key]["subject"].is_string());
         fs::write(preload.join(filename), "").unwrap();
         assert!(!run(&options, &source.sources));
         assert_eq!(fs::read(path).unwrap(), written);

@@ -179,6 +179,7 @@
         <a href="#intermediates">Status</a>
         <a href="#intermediates/use">Use</a>
         <a href="#intermediates/bundles">PEM bundles</a>
+        <a href="#intermediates/certificates">Certificates</a>
       </div>
     </nav>
 
@@ -280,7 +281,7 @@
             <div id="logs-legend"></div>
           </details>
           <div id="logs-controls"></div>
-          <div id="logs-body"></div>
+          <div id="logs-body" class="data-table"></div>
         </div>
       </section>
 
@@ -289,7 +290,7 @@
           <h2 id="files-heading"><a href="#files">Clubcard files</a></h2>
           <div id="files-chart"></div>
           <div id="files-actions"></div>
-          <div id="files-body"></div>
+          <div id="files-body" class="data-table"></div>
         </div>
       </section>
     </main>
@@ -313,7 +314,23 @@
           <p>
             Each bundle contains the certificates whose SHA-256 fingerprint starts with its two hex digits.
           </p>
-          <div id="intermediate-bundles"></div>
+          <div id="intermediate-bundles" class="data-table"></div>
+        </div>
+      </section>
+      <section class="band" id="intermediates/certificates">
+        <div class="wrap">
+          <h2><a href="#intermediates/certificates">All preloaded intermediate certificates</a></h2>
+          <div id="intermediate-detail" aria-live="polite"></div>
+          <div id="catalog-controls" class="controls" hidden>
+            <label
+              >Find certificates
+              <input
+                id="catalog-search"
+                type="search"
+                placeholder="Subject, issuer, fingerprint, key or bundle"
+            /></label>
+          </div>
+          <div id="catalog-results" class="data-table"></div>
         </div>
       </section>
     </main>

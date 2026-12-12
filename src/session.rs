@@ -50,6 +50,10 @@ impl Session {
     /// | `load_manifest` | | `manifest.json` | `{files}` |
     /// | `add_head` | `filename`, `complete` | the first bytes of that file | `{loaded: true}` or `{loaded: false, needed}` |
     /// | `add_issuers` | `filename`, `complete` | the first bytes of that file | `{loaded: true, issuers, encoded_serials, ...}` or `{loaded: false, needed}` |
+    /// | `load_intermediate_manifest` | | the intermediate manifest | `{generated_at_ms, sync_interval_ms, files}` |
+    /// | `set_intermediate_catalog` | | the optional catalog | `{certificates, keys}` |
+    /// | `inspect_bundle` | `filename` | a complete PEM bundle | certificate records by fingerprint |
+    /// | `issuer_enrolled` | `filename`, `issuer` | | `{enrolled}` for a previously read index |
     /// | `issuer_changes` | `filename` | | `{previous, added, removed}` |
     /// | `set_log_list` | | Google's v3 CT log list | `{version, timestamp_ms, logs}` |
     /// | `set_issuer_names` | | an [`IssuerNames`] document | `{issuers, generated_at_ms, source}` |
@@ -82,6 +86,25 @@ impl Session {
                     json!({"certificates": catalog.certificates, "keys": catalog.keys.len()});
                 self.catalog = Some(catalog);
                 result
+            }
+            "inspect_bundle" => {
+                let Filename { filename } = parse(params)?;
+                let (_, file) = self
+                    .intermediate_manifest
+                    .as_ref()
+                    .and_then(|m| m.file(&filename))
+                    .ok_or_else(|| format!("{filename:?} is not in the intermediate manifest"))?;
+                let mut bundle = IntermediateCatalog::default();
+                bundle.add_bundle(file, blob)?;
+                json!(bundle.certificates)
+            }
+            "issuer_enrolled" => {
+                let Enrollment { filename, issuer } = parse(params)?;
+                let index = self
+                    .indexes
+                    .get(&filename)
+                    .ok_or("the clubcard issuer index has not been read")?;
+                json!({"enrolled": index.issuers.binary_search(&issuer).is_ok()})
             }
             "load_manifest" => self.load_manifest(blob)?,
             "add_head" => self.add_head(parse(params)?, blob)?,
@@ -289,6 +312,12 @@ struct Now {
 #[derive(Deserialize)]
 struct Filename {
     filename: String,
+}
+
+#[derive(Deserialize)]
+struct Enrollment {
+    filename: String,
+    issuer: Id32,
 }
 
 #[derive(Deserialize)]
@@ -657,6 +686,58 @@ mod tests {
         );
         let named = inspect(&mut session, "a.filter", &files[0]);
         assert_eq!(named["issuer_blocks"][0]["subject"], "CN=Test CA");
+    }
+
+    #[test]
+    fn catalog_requires_matching_bundle_contents_but_allows_a_new_sync_time() {
+        let mut session = Session::new();
+        let hash = "ab".repeat(32);
+        let entry = json!({"filename": "01.pem", "size": 1, "hash": hash});
+        let catalog =
+            json!({"bundles": {"01.pem": hash}, "keys": {}, "certificates": {}}).to_string();
+        for time in [100, 200] {
+            let manifest = json!({"generated_at": time, "files": [entry]}).to_string();
+            call(
+                &mut session,
+                "load_intermediate_manifest",
+                json!({}),
+                manifest.as_bytes(),
+            );
+            call(
+                &mut session,
+                "set_intermediate_catalog",
+                json!({}),
+                catalog.as_bytes(),
+            );
+        }
+        let mut changed = entry;
+        changed["hash"] = json!("bc".repeat(32));
+        let manifest = json!({"generated_at": 200, "files": [changed]}).to_string();
+        call(
+            &mut session,
+            "load_intermediate_manifest",
+            json!({}),
+            manifest.as_bytes(),
+        );
+        assert!(session.catalog.is_none());
+        assert!(
+            try_call(
+                &mut session,
+                "set_intermediate_catalog",
+                json!({}),
+                catalog.as_bytes()
+            )
+            .is_err()
+        );
+        assert!(
+            try_call(
+                &mut session,
+                "inspect_bundle",
+                json!({"filename": "01.pem"}),
+                b"?"
+            )
+            .is_err()
+        );
     }
 
     #[test]

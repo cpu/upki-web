@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use x509_parser::prelude::{FromDer, X509Certificate};
 
 use crate::error::pem_error;
-use crate::manifest::Manifest;
+use crate::manifest::{Manifest, ManifestFile};
 use crate::types::Id32;
 use crate::{Error, IssuerNames};
 
@@ -39,48 +39,48 @@ impl IntermediateCatalog {
             let path = dir.join(name);
             fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))
         };
-        let manifest = Manifest::parse(&read("manifest.json")?)?;
+        let manifest = manifest(&read("manifest.json")?)?;
         let mut catalog = Self::default();
         for file in manifest.files {
-            let bucket = bucket_number(&file.filename)?;
-            let pem = read(&file.filename)?;
-            if pem.len() as u64 != file.size || Id32::sha256(&pem) != file.hash {
-                return Err(format!("{} does not match its manifest entry", file.filename).into());
-            }
-            for der in CertificateDer::pem_slice_iter(&pem) {
-                let der = der.map_err(|e| format!("{}: {}", file.filename, pem_error(&e)))?;
-                let fingerprint = Id32::sha256(&der);
-                if fingerprint.0[0] != bucket {
-                    return Err(
-                        format!("certificate {fingerprint:?} is in the wrong bundle").into(),
-                    );
-                }
-                let (rest, cert) = X509Certificate::from_der(&der).map_err(|e| {
-                    format!("{} contains an invalid certificate: {e}", file.filename)
-                })?;
-                if !rest.is_empty() {
-                    return Err(format!("trailing data after certificate {fingerprint:?}").into());
-                }
-                let spki = cert.public_key().raw;
-                let key = Id32::sha256(spki);
-                catalog
-                    .keys
-                    .entry(key)
-                    .or_insert_with(|| BASE64_STANDARD.encode(spki));
-                catalog.certificates.insert(
-                    fingerprint,
-                    Intermediate {
-                        subject: cert.subject().to_string(),
-                        issuer: cert.issuer().to_string(),
-                        not_before: cert.validity().not_before.timestamp(),
-                        not_after: cert.validity().not_after.timestamp(),
-                        spki_sha256: key,
-                    },
-                );
-            }
-            catalog.bundles.insert(file.filename, file.hash);
+            catalog.add_bundle(&file, &read(&file.filename)?)?;
         }
         Ok(catalog)
+    }
+
+    pub(crate) fn add_bundle(&mut self, file: &ManifestFile, pem: &[u8]) -> Result<(), Error> {
+        let bucket = bucket_number(&file.filename)?;
+        if pem.len() as u64 != file.size || Id32::sha256(pem) != file.hash {
+            return Err(format!("{} does not match its manifest entry", file.filename).into());
+        }
+        for der in CertificateDer::pem_slice_iter(pem) {
+            let der = der.map_err(|e| format!("{}: {}", file.filename, pem_error(&e)))?;
+            let fingerprint = Id32::sha256(&der);
+            if fingerprint.0[0] != bucket {
+                return Err(format!("certificate {fingerprint:?} is in the wrong bundle").into());
+            }
+            let (rest, cert) = X509Certificate::from_der(&der)
+                .map_err(|e| format!("{} contains an invalid certificate: {e}", file.filename))?;
+            if !rest.is_empty() {
+                return Err(format!("trailing data after certificate {fingerprint:?}").into());
+            }
+            let spki = cert.public_key().raw;
+            let key = Id32::sha256(spki);
+            self.keys
+                .entry(key)
+                .or_insert_with(|| BASE64_STANDARD.encode(spki));
+            self.certificates.insert(
+                fingerprint,
+                Intermediate {
+                    subject: cert.subject().to_string(),
+                    issuer: cert.issuer().to_string(),
+                    not_before: cert.validity().not_before.timestamp(),
+                    not_after: cert.validity().not_after.timestamp(),
+                    spki_sha256: key,
+                },
+            );
+        }
+        self.bundles.insert(file.filename.clone(), file.hash);
+        Ok(())
     }
 
     pub(crate) fn parse(bytes: &[u8], manifest: &Manifest) -> Result<Self, Error> {

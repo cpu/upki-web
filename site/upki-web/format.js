@@ -178,13 +178,15 @@ export function tally(items, key) {
   return [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
 }
 
+const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
 /** Compares for sorting with nulls last, numbers numerically and text case-insensitively. */
 export function compare(a, b) {
   if (a === b) return 0;
   if (a === null || a === undefined) return 1;
   if (b === null || b === undefined) return -1;
   if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b), "en", { sensitivity: "base", numeric: true });
+  return collator.compare(String(a), String(b));
 }
 
 /**
@@ -198,9 +200,10 @@ export function compare(a, b) {
  * @param {{key: string, descending: boolean}} options.sort mutated when a header is clicked
  * @param {() => void} options.onSort called after `sort` changes
  * @param {(row: any) => Node | null} [options.detail] an extra full-width row beneath a row
+ * @param {(rows: any[]) => any[]} [options.visibleRows] selects a page after sorting
  * @param {(row: any) => object} [options.rowProps]
  */
-export function table({ columns, rows, sort, onSort, detail, rowProps }) {
+export function table({ columns, rows, sort, onSort, detail, rowProps, visibleRows }) {
   const sorter = columns.find((column) => column.key === sort.key && column.value);
   const sorted = sorter
     ? [...rows].sort((a, b) => compare(sorter.value(a), sorter.value(b)) * (sort.descending ? -1 : 1))
@@ -244,7 +247,7 @@ export function table({ columns, rows, sort, onSort, detail, rowProps }) {
     );
   });
 
-  const body = sorted.flatMap((row) => {
+  const body = (visibleRows ? visibleRows(sorted) : sorted).flatMap((row) => {
     const extra = detail?.(row);
     return [
       h(

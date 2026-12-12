@@ -215,15 +215,12 @@ nav.datasets .wrap {
   color: var(--logo);
   border-bottom: 3px solid var(--blue);
 }
-.pem-bundles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 6px 14px;
-  padding: 0;
-  list-style: none;
+#intermediate-detail,
+#intermediate-bundles tr[id] {
+  scroll-margin-top: 4rem;
 }
-.pem-bundles small {
-  color: var(--mute);
+#intermediate-detail:not(:empty) {
+  margin-bottom: 1.5rem;
 }
 /* A phone has room for every section only with them spread across it. */
 @media (max-width: 640px) {
@@ -756,13 +753,11 @@ table {
 .scroll {
   overflow-x: auto;
 }
-#logs-body > .scroll,
-#files-body > .scroll {
+.data-table > .scroll {
   /* So that what a row opens can be sized by this box rather than by the table: see .panel. */
   container-type: inline-size;
 }
-#logs-body > .scroll > table,
-#files-body > .scroll > table {
+.data-table > .scroll > table {
   width: 100%;
 }
 .caption {
@@ -810,8 +805,7 @@ td.may-wrap {
 }
 /* Rows a finger can tell apart. */
 @media (pointer: coarse) {
-  #logs-body > .scroll > table > tbody > tr:not(.detail) > td,
-  #files-body > .scroll > table > tbody > tr:not(.detail) > td {
+  .data-table > .scroll > table > tbody > tr:not(.detail) > td {
     padding-top: 10px;
     padding-bottom: 10px;
   }
@@ -825,8 +819,7 @@ tr.open > td:first-child,
 tr.detail > td {
   box-shadow: inset 3px 0 0 var(--blue);
 }
-#logs-body > .scroll > table > tbody > tr.detail > td,
-#files-body > .scroll > table > tbody > tr.detail > td {
+.data-table > .scroll > table > tbody > tr.detail > td {
   padding: 0 0 18px;
   border-bottom: 2px solid var(--line);
   background: var(--panel);

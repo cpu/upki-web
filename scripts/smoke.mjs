@@ -46,6 +46,18 @@ console.log(names ? `${names.issuers} issuer names from the site` : "no issuer n
 const intermediates = new IntermediateMirror(core, new URL("intermediates/", site), mirror.extra);
 const catalog = await intermediates.loadCatalog();
 
+if (intermediates.manifest?.files.length) {
+  const { filename } = intermediates.manifest.files[0];
+  const bundle = await intermediates.inspectBundle(filename);
+  for (const [fingerprint, cert] of Object.entries(bundle)) {
+    assert.equal(fingerprint.slice(0, 2) + ".pem", filename);
+    if (catalog) assert.deepEqual(catalog.certificates[fingerprint], cert);
+  }
+  console.log(
+    `${intermediates.manifest.files.length} PEM bundles, ${catalog ? Object.keys(catalog.certificates).length + " cataloged certificates" : "no catalog"}`,
+  );
+}
+
 // Example certificates are optional as well. Where the site keeps them, the mirror gives each
 // the verdict it is an example of, by the steps the page's check takes.
 await mirror.loadExamples();

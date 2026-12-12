@@ -308,6 +308,7 @@ export class IntermediateMirror {
     this.extra = extra;
     this.manifest = null;
     this.catalog = null;
+    this.bundleLoads = new Map();
   }
 
   loadManifest() {
@@ -324,6 +325,27 @@ export class IntermediateMirror {
     if (!response.ok) throw new Error(`Could not read ${url} (HTTP ${response.status})`);
     this.manifest = this.core("load_intermediate_manifest", {}, new Uint8Array(await response.arrayBuffer()));
     return this.manifest;
+  }
+
+  inspectBundle(filename) {
+    if (!this.bundleLoads.has(filename)) {
+      this.bundleLoads.set(
+        filename,
+        this.readBundle(filename).catch((error) => {
+          this.bundleLoads.delete(filename);
+          throw error;
+        }),
+      );
+    }
+    return this.bundleLoads.get(filename);
+  }
+
+  async readBundle(filename) {
+    if (!this.manifest?.files.some((file) => file.filename === filename))
+      throw new Error("Unknown PEM bundle");
+    const response = await fetch(new URL(filename, this.base), { cache: "no-cache" });
+    if (!response.ok) throw new Error(`Could not read ${filename} (HTTP ${response.status})`);
+    return this.core("inspect_bundle", { filename }, new Uint8Array(await response.arrayBuffer()));
   }
 
   loadCatalog() {

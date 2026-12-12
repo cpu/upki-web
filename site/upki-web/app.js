@@ -146,7 +146,7 @@ async function main() {
       const url = new URL(setting.endsWith("/") ? setting : setting + "/", document.baseURI);
       fill("intermediate-url", url.href);
       state.intermediates = new IntermediateMirror(core, url, state.mirror.extra);
-      page = new IntermediatePage(state.intermediates);
+      page = new IntermediatePage(state.intermediates, newestEnrollment);
       renderUse("intermediates", url, "intermediate-use");
       // Probe only the manifest. The larger catalog is needed when browsing or checking a leaf.
       state.intermediates
@@ -185,7 +185,9 @@ async function main() {
   // Following a link to the item already named in the URL changes nothing, so no
   // `hashchange` fires. Reopen it anyway: it may have been closed since.
   document.addEventListener("click", (event) => {
-    const link = event.target.closest?.("a[href^='#log/'], a[href^='#file/'], a[href^='#coverage/']");
+    const link = event.target.closest?.(
+      "a[href^='#log/'], a[href^='#file/'], a[href^='#coverage/'], a[href^='#intermediates/bundle/']",
+    );
     if (link?.getAttribute("href") === location.hash) route();
   });
   route();
@@ -196,6 +198,14 @@ function loadRevocationManifest() {
     state.revocationManifest = null;
     throw error;
   }));
+}
+
+async function newestEnrollment(issuer) {
+  await loadRevocationManifest();
+  const filename = state.mirror.files.at(-1)?.filename;
+  if (!filename) throw new Error("the revocation mirror lists no files");
+  await state.mirror.loadIssuers(filename);
+  return { filename, ...state.mirror.core("issuer_enrolled", { filename, issuer }) };
 }
 
 async function loadRevocation() {
@@ -1340,6 +1350,17 @@ function fileDetail(file) {
   ];
 }
 
+function issuerKeyLink(key) {
+  const code = h("code", {}, key);
+  return state.intermediates?.manifest
+    ? h(
+        "a",
+        { href: `#intermediates/key/${key}`, title: "Look up this key in the intermediate preload" },
+        code,
+      )
+    : code;
+}
+
 /** Which CT logs and issuers a file has that the file before it lacked, and the reverse. */
 function fileChanges(file) {
   const previous = state.overview.files[file.index - 1];
@@ -1361,7 +1382,7 @@ function fileChanges(file) {
       ? "reading the per-issuer index of both files…"
       : changes.error
         ? `could not be read: ${changes.error}`
-        : list(found.map(({ issuer, subject }) => [subject && [subject, h("br")], h("code", {}, issuer)]));
+        : list(found.map(({ issuer, subject }) => [subject && [subject, h("br")], issuerKeyLink(issuer)]));
 
   return [
     h("h4", {}, "Changes from the previous file, ", fileLink(previous.index)),
@@ -1469,7 +1490,7 @@ function inspectionView(file, inspection) {
         key: "issuer",
         title: "Issuer SPKI SHA-256",
         value: (block) => block.issuer,
-        cell: (block) => h("code", {}, block.issuer),
+        cell: (block) => issuerKeyLink(block.issuer),
       },
       {
         key: "serials",
@@ -1769,7 +1790,7 @@ function renderChain() {
       ["Certificate SHA-256 Fingerprint (DER)", h("code", {}, certificate.sha256)],
       [
         "SubjectPublicKeyInfo SHA-256 (DER)",
-        index === chain.issuer_index ? h("code", {}, certificate.spki_sha256) : null,
+        index === chain.issuer_index ? issuerKeyLink(certificate.spki_sha256) : null,
       ],
     ]),
   ]);
@@ -1779,7 +1800,7 @@ function renderChain() {
       h("h4", {}, "Issuer"),
       dl([
         ["Subject Distinguished Name", issuer.subject],
-        ["SubjectPublicKeyInfo SHA-256 (DER)", h("code", {}, issuer.spki_sha256)],
+        ["SubjectPublicKeyInfo SHA-256 (DER)", issuerKeyLink(issuer.spki_sha256)],
       ]),
       h("p", {}, "The preloaded public key verified the leaf certificate’s signature."),
     ]);

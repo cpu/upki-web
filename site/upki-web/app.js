@@ -34,7 +34,7 @@ import {
   utc,
   utcDate,
 } from "./format.js";
-import { Mirror } from "./mirror.js";
+import { IntermediateMirror, Mirror } from "./mirror.js";
 
 const state = {
   /** @type {Mirror} */
@@ -83,7 +83,8 @@ const state = {
     /** The progress of reading every file's per-issuer index, once asked for: `{running, done}`. */
     counting: null,
   },
-  check: { parsed: null, run: null },
+  intermediates: null,
+  check: { parsed: null, run: null, submission: 0 },
   /** The `<details>` a reader has unfolded, by a key for each: see `disclosure`. */
   unfolded: new Set(),
 };
@@ -102,6 +103,14 @@ async function main() {
     fill("version", ` ${core("version")}`);
     // Extra data sits beside these scripts, wherever the site put them.
     state.mirror = new Mirror(core, base, new URL("extra/", import.meta.url));
+    const intermediateBase = document.querySelector('meta[name="upki-intermediates"]')?.content;
+    if (intermediateBase) {
+      state.intermediates = new IntermediateMirror(
+        core,
+        new URL(intermediateBase, document.baseURI),
+        state.mirror.extra,
+      );
+    }
     await state.mirror.loadManifest();
     if (state.mirror.files.length === 0) throw new Error("manifest.json lists no files");
     refresh();
@@ -1618,6 +1627,7 @@ function setUpCheck() {
 /** Forgets the last check and takes down what it showed. */
 function clearCheck() {
   const view = state.check;
+  view.submission++;
   view.run?.controller.abort();
   view.run = null;
   view.parsed = null;
@@ -1626,12 +1636,33 @@ function clearCheck() {
 }
 
 /** Reads the supplied certificates, shows what the check will consult, and runs it. */
-function checkChain(pem) {
+async function checkChain(pem) {
+  clearCheck();
   const view = state.check;
-  view.run?.controller.abort();
-  view.run = null;
+  const submission = view.submission;
+  const encoded = new TextEncoder().encode(pem);
+  const parse = () => state.mirror.core("parse_chain", {}, encoded);
   try {
-    view.parsed = state.mirror.core("parse_chain", {}, new TextEncoder().encode(pem));
+    let parsed = parse();
+    const chain = parsed.chain;
+    if (
+      state.intermediates &&
+      !chain.certificates[0].ca &&
+      chain.issuer_index === null &&
+      !chain.preloaded_issuer
+    ) {
+      fill(
+        "check-result",
+        h("p", { role: "status" }, "Looking for the signing key in the mirror’s intermediate catalog…"),
+      );
+      try {
+        if (await state.intermediates.loadCatalog()) parsed = parse();
+      } catch (error) {
+        parsed.chain.input_error += `. Intermediate catalog unavailable: ${error.message}`;
+      }
+      if (submission !== view.submission) return;
+    }
+    view.parsed = parsed;
   } catch (error) {
     view.parsed = { error: error.message };
   }
@@ -1693,10 +1724,7 @@ function renderChain() {
       ],
     ]),
   ]);
-  // With no issuer certificate to go by, the check takes the issuer's key from the mirror's
-  // issuer names. Its name and that key are all there is to show of it. How far such a match
-  // can be relied on is said once, above the form, so here the page only says it was made.
-  const issuer = chain.named_issuer;
+  const issuer = chain.preloaded_issuer;
   if (issuer) {
     certificates.push([
       h("h4", {}, "Issuer"),
@@ -1704,7 +1732,7 @@ function renderChain() {
         ["Subject Distinguished Name", issuer.subject],
         ["SubjectPublicKeyInfo SHA-256 (DER)", h("code", {}, issuer.spki_sha256)],
       ]),
-      h("p", {}, "Issuer automatically selected by the leaf's issuer distinguished name."),
+      h("p", {}, "The preloaded public key verified the leaf certificate’s signature."),
     ]);
   }
 

@@ -9,7 +9,7 @@ default:
 
 # Compile the core to site/upki-web/upki_web.wasm, with paths under the builder's home written as ~
 build:
-    RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${HOME:-/nonexistent}=~" cargo build --release --target wasm32-unknown-unknown
+    CC_wasm32_unknown_unknown="${CC_wasm32_unknown_unknown:-clang}" AR_wasm32_unknown_unknown="${AR_wasm32_unknown_unknown:-llvm-ar}" RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${HOME:-/nonexistent}=~" cargo build --release --target wasm32-unknown-unknown
     wasm-opt -Os {{wasm_features}} --strip-debug --strip-producers {{wasm}} -o site/upki-web/upki_web.wasm
     @ls -l site/upki-web/upki_web.wasm >&2
 

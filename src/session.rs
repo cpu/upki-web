@@ -10,6 +10,7 @@ use crate::Error;
 use crate::check::{self, Chain, CheckInput, Status};
 use crate::head::{Head, HeadError, IssuerIndex};
 use crate::inspect;
+use crate::intermediates::{self, IntermediateCatalog};
 use crate::issuers::IssuerNames;
 use crate::logs::LogList;
 use crate::manifest::{Manifest, ManifestFile};
@@ -30,6 +31,8 @@ pub struct Session {
     indexes: BTreeMap<String, IssuerIndex>,
     log_list: Option<LogList>,
     issuer_names: Option<IssuerNames>,
+    intermediate_manifest: Option<Manifest>,
+    catalog: Option<IntermediateCatalog>,
 }
 
 impl Session {
@@ -58,6 +61,25 @@ impl Session {
     /// | `version` | | | the version of upki-web this core was built from |
     pub fn call(&mut self, op: &str, params: &str, blob: &[u8]) -> Result<String, Error> {
         let result = match op {
+            "load_intermediate_manifest" => {
+                let manifest = intermediates::manifest(blob)?;
+                let result =
+                    json!({"generated_at_ms": manifest.generated_at(), "files": manifest.files});
+                self.intermediate_manifest = Some(manifest);
+                self.catalog = None;
+                result
+            }
+            "set_intermediate_catalog" => {
+                let manifest = self
+                    .intermediate_manifest
+                    .as_ref()
+                    .ok_or("no intermediate manifest has been loaded")?;
+                let catalog = IntermediateCatalog::parse(blob, manifest)?;
+                let result =
+                    json!({"certificates": catalog.certificates, "keys": catalog.keys.len()});
+                self.catalog = Some(catalog);
+                result
+            }
             "load_manifest" => self.load_manifest(blob)?,
             "add_head" => self.add_head(parse(params)?, blob)?,
             "add_issuers" => self.add_issuers(parse(params)?, blob)?,
@@ -84,6 +106,8 @@ impl Session {
             manifest: Some(manifest),
             log_list: self.log_list.take(),
             issuer_names: self.issuer_names.take(),
+            intermediate_manifest: self.intermediate_manifest.take(),
+            catalog: self.catalog.take(),
             ..Self::default()
         };
         Ok(json!({"files": files}))
@@ -201,9 +225,7 @@ impl Session {
     }
 
     fn parse_chain(&self, pem: &[u8]) -> Result<Value, Error> {
-        // With the mirror's issuer names loaded, a certificate can be checked without its
-        // issuer's: the names say which key goes with the issuer it names.
-        let chain = Chain::parse(pem, self.issuer_names.as_ref())?;
+        let chain = Chain::parse(pem, self.catalog.as_ref())?;
         let plan = chain
             .input
             .as_ref()
@@ -583,46 +605,23 @@ mod tests {
     }
 
     #[test]
-    fn a_certificate_alone_is_planned_once_the_mirror_names_its_issuer() {
-        let (mut session, files) = session();
-        add_heads(&mut session, &files);
+    fn display_names_alone_do_not_identify_a_signing_key() {
+        let (mut session, _) = session();
         let whole = call(&mut session, "parse_chain", json!({}), CHAIN);
-        let text = core::str::from_utf8(CHAIN).unwrap();
-        let leaf = &CHAIN[..text.find("-----END CERTIFICATE-----").unwrap() + 25];
-
-        // A mirror that names no issuers needs the issuer's certificate.
-        let alone = call(&mut session, "parse_chain", json!({}), leaf);
-        assert_eq!(alone["chain"]["input"], Value::Null);
-        assert_eq!(alone["plan"], Value::Null);
-        let reason = alone["chain"]["input_error"].as_str().unwrap();
-        assert!(reason.contains("add the certificate of"), "{reason}");
-
-        // Once it names them, the certificate alone gets the same inputs and the same plan.
         let issuer = &whole["chain"]["certificates"][1];
         let key = issuer["spki_sha256"].as_str().unwrap();
-        let names = json!({
-            "generated_at": 7,
-            "source": "a test",
-            "issuers": {key: {"subject": issuer["subject"]}},
-        });
+        let names = json!({"generated_at": 7, "source": "a test", "issuers": {key: {"subject": issuer["subject"]}}});
         call(
             &mut session,
             "set_issuer_names",
             json!({}),
             names.to_string().as_bytes(),
         );
-        let named = call(&mut session, "parse_chain", json!({}), leaf);
-        assert_eq!(named["chain"]["input"], whole["chain"]["input"]);
-        assert_eq!(named["plan"], whole["plan"]);
-        assert_eq!(named["chain"]["issuer_index"], Value::Null);
-        assert_eq!(
-            named["chain"]["named_issuer"],
-            json!({"subject": issuer["subject"], "spki_sha256": key})
-        );
-        // Given the issuer's certificate as well, that is what the check goes by.
-        let both = call(&mut session, "parse_chain", json!({}), CHAIN);
-        assert_eq!(both["chain"]["issuer_index"], 1);
-        assert_eq!(both["chain"]["named_issuer"], Value::Null);
+        let text = core::str::from_utf8(CHAIN).unwrap();
+        let leaf = &CHAIN[..text.find("-----END CERTIFICATE-----").unwrap() + 25];
+        let alone = call(&mut session, "parse_chain", json!({}), leaf);
+        assert!(alone["chain"]["input"].is_null());
+        assert!(alone["plan"].is_null());
     }
 
     #[test]

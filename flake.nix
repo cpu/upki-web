@@ -39,7 +39,7 @@
         site = pkgs.lib.makeOverridable ({ mirror }: rustPackage pkgs {
           pname = "upki-web-site";
           src = source pkgs [ ./justfile ./site ];
-          nativeBuildInputs = [ pkgs.binaryen pkgs.just pkgs.lld ];
+          nativeBuildInputs = [ pkgs.binaryen pkgs.just pkgs.lld pkgs.llvmPackages.clang-unwrapped pkgs.llvmPackages.llvm ];
           # The same recipes a manual build and install use.
           buildPhase = ''
             runHook preBuild

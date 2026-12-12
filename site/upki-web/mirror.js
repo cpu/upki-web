@@ -298,3 +298,48 @@ function concat(chunks, length) {
   }
   return bytes;
 }
+
+/** The intermediate manifest is independent of the clubcard manifest. Its optional catalog
+ * is loaded on demand and describes all issuers, so checking a leaf never requests its issuer. */
+export class IntermediateMirror {
+  constructor(core, base, extra) {
+    this.core = core;
+    this.base = base;
+    this.extra = extra;
+    this.manifest = null;
+    this.catalog = null;
+  }
+
+  loadManifest() {
+    return (this.manifestLoad ??= this.readManifest().catch((error) => {
+      this.manifestLoad = null;
+      throw error;
+    }));
+  }
+
+  async readManifest() {
+    const url = new URL("manifest.json", this.base);
+    const response = await fetch(url, { cache: "no-cache" });
+    if (response.status === 404 || response.status === 410) return null;
+    if (!response.ok) throw new Error(`Could not read ${url} (HTTP ${response.status})`);
+    this.manifest = this.core("load_intermediate_manifest", {}, new Uint8Array(await response.arrayBuffer()));
+    return this.manifest;
+  }
+
+  loadCatalog() {
+    return (this.catalogLoad ??= this.readCatalog().catch((error) => {
+      this.catalogLoad = null;
+      throw error;
+    }));
+  }
+
+  async readCatalog() {
+    if (!(await this.loadManifest())) return null;
+    const url = new URL("intermediates.json", this.extra);
+    const response = await fetch(url, { cache: "no-cache" });
+    if (response.status === 404 || response.status === 410) return null;
+    if (!response.ok) throw new Error(`Could not read ${url} (HTTP ${response.status})`);
+    this.catalog = this.core("set_intermediate_catalog", {}, new Uint8Array(await response.arrayBuffer()));
+    return this.catalog;
+  }
+}

@@ -19,7 +19,7 @@ pub(crate) struct Manifest {
     pub(crate) files: Vec<ManifestFile>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct ManifestFile {
     pub(crate) filename: String,
     pub(crate) size: u64,

@@ -6,7 +6,7 @@
 //!
 //! 1. [`Chain::parse`] extracts the check's inputs from a certificate and its issuer. All a
 //!    check needs of the issuer is the hash of its key, so where its certificate is not
-//!    supplied, the issuer of that name in the mirror's issuer names will do.
+//!    supplied, the mirror can provide candidate public keys for signature verification.
 //! 2. [`plan`] selects the filter files whose coverage reaches one of the certificate's SCTs.
 //!    The spec does this with `index.bin`. Mirrors do not publish one, so the plan reads the
 //!    same answer from the coverage tables at the head of each filter file.
@@ -25,9 +25,11 @@ use x509_parser::prelude::{FromDer, X509Certificate};
 use crate::Error;
 use crate::error::pem_error;
 use crate::head::Head;
-use crate::issuers::IssuerNames;
+use crate::intermediates::IntermediateCatalog;
 use crate::manifest::Manifest;
 use crate::types::{Id32, Ms};
+use base64::{Engine, prelude::BASE64_STANDARD};
+use x509_parser::x509::SubjectPublicKeyInfo;
 
 /// The certificates someone asked about, and the revocation check inputs drawn from them.
 #[derive(Debug, Serialize)]
@@ -36,9 +38,8 @@ pub(crate) struct Chain {
     certificates: Vec<CertificateSummary>,
     /// Which of `certificates` issued the first, where one did.
     issuer_index: Option<usize>,
-    /// The issuer the first certificate is checked under where none of `certificates` issued
-    /// it: the one of that name in the mirror's issuer names.
-    named_issuer: Option<NamedIssuer>,
+    /// The preloaded issuer whose key verified the leaf signature, if one was used.
+    preloaded_issuer: Option<PreloadedIssuer>,
     pub(crate) input: Option<CheckInput>,
     /// Why no check is possible, when `input` is absent: a clause that can stand as a
     /// sentence.
@@ -64,9 +65,9 @@ struct CertificateSummary {
     crl_urls: Vec<String>,
 }
 
-/// An issuer known by its name and key, without its certificate.
+/// An issuer identified by checking the leaf signature with a preloaded public key.
 #[derive(Debug, Eq, PartialEq, Serialize)]
-struct NamedIssuer {
+struct PreloadedIssuer {
     subject: String,
     spki_sha256: Id32,
 }
@@ -75,7 +76,7 @@ struct NamedIssuer {
 enum Issuer {
     /// One of the certificates supplied, by its position.
     Supplied(usize),
-    Named(NamedIssuer),
+    Preloaded(PreloadedIssuer),
 }
 
 /// What a revocation check needs to know about a certificate.
@@ -97,13 +98,11 @@ pub(crate) struct Sct {
 }
 
 impl Chain {
-    /// Reads a PEM bundle holding an end-entity certificate and, as a rule, its issuer. With
-    /// no issuer among the certificates, the one of that name in `names` stands in, if the
-    /// mirror publishes names and that name is one issuer's alone.
+    /// Reads a PEM bundle and finds the leaf's signing key among the supplied or preloaded issuers.
     ///
     /// The certificates are described even when no check input can be drawn from them, so the
     /// page can show what it was given alongside the reason it cannot proceed.
-    pub(crate) fn parse(pem: &[u8], names: Option<&IssuerNames>) -> Result<Self, Error> {
+    pub(crate) fn parse(pem: &[u8], catalog: Option<&IntermediateCatalog>) -> Result<Self, Error> {
         let ders = CertificateDer::pem_slice_iter(pem)
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("could not read the PEM input: {}", pem_error(&e)))?;
@@ -122,7 +121,7 @@ impl Chain {
             })
             .collect::<Result<_, _>>()?;
 
-        let (issuer, input, input_error) = match check_input(&ders, names) {
+        let (issuer, input, input_error) = match check_input(&ders, catalog) {
             // upki would go on to call such a certificate not covered. Here the reason is
             // known, so it is given.
             Ok((issuer, input)) if input.scts.is_empty() => {
@@ -131,15 +130,15 @@ impl Chain {
             Ok((issuer, input)) => (Some(issuer), Some(input), None),
             Err(error) => (None, None, Some(error.to_string())),
         };
-        let (issuer_index, named_issuer) = match issuer {
+        let (issuer_index, preloaded_issuer) = match issuer {
             Some(Issuer::Supplied(index)) => (Some(index), None),
-            Some(Issuer::Named(issuer)) => (None, Some(issuer)),
+            Some(Issuer::Preloaded(issuer)) => (None, Some(issuer)),
             None => (None, None),
         };
         Ok(Self {
             certificates,
             issuer_index,
-            named_issuer,
+            preloaded_issuer,
             input,
             input_error,
         })
@@ -197,17 +196,11 @@ const NO_SCTS: &str = "the first certificate has no embedded SCTs, which are wha
     certificate to clubcard files. One that was never logged to CT, like those of a private \
     CA, is reported by upki as not covered";
 
-/// Extracts the check inputs the way upki does, with the same certificate parser: the first
-/// certificate is the end entity, and its issuer is the first other one whose subject matches.
-/// Returns where the issuer's key was found along with the inputs.
-///
-/// As in upki, this validates nothing: no path is built and no signature is checked. It trusts
-/// that the caller already knows the chain is one worth asking about. Unlike upki, it first
-/// turns away a certificate that no check could say anything about, with the reason, and it
-/// will take the issuer's key from the mirror's issuer names where no certificate gives it.
+/// Verify the leaf signature to identify its issuer key. A TLS verifier would also build
+/// and validate a path to a trust anchor, which is outside this revocation query.
 fn check_input(
     ders: &[CertificateDer<'_>],
-    names: Option<&IssuerNames>,
+    catalog: Option<&IntermediateCatalog>,
 ) -> Result<(Issuer, CheckInput), Error> {
     if let Some(reason) = unsuitable(ders) {
         return Err(reason.into());
@@ -216,28 +209,60 @@ fn check_input(
         format!("the first certificate is not a usable end-entity certificate: {e}")
     })?;
 
-    let mut issuer = None;
+    let (_, leaf) =
+        X509Certificate::from_der(&ders[0]).map_err(|e| format!("invalid leaf: {e}"))?;
+    if leaf.signature_algorithm != leaf.tbs_certificate.signature
+        || leaf.signature_value.unused_bits != 0
+    {
+        return Err("the leaf has an invalid signature encoding".into());
+    }
+    let wanted = leaf.issuer().to_string();
+    let mut signer = None;
     for (index, der) in ders.iter().enumerate().skip(1) {
-        let anchor = webpki::anchor_from_trusted_cert(der).map_err(|e| {
-            format!(
-                "certificate {} is not a usable issuer certificate: {e}",
-                index + 1
-            )
-        })?;
-        if anchor.subject.as_ref() == end_entity.issuer() {
-            let key = Id32::sha256(webpki::spki_for_anchor(&anchor).as_ref());
-            issuer = Some((Issuer::Supplied(index), key));
+        let (_, candidate) =
+            X509Certificate::from_der(der).map_err(|e| format!("invalid issuer: {e}"))?;
+        if candidate.subject().as_raw() == leaf.issuer().as_raw()
+            && leaf.verify_signature(Some(candidate.public_key())).is_ok()
+        {
+            signer = Some((
+                Issuer::Supplied(index),
+                Id32::sha256(candidate.public_key().raw),
+            ));
             break;
         }
     }
-    let (issuer, issuer_spki_hash) = match issuer {
-        Some(found) => found,
-        None => {
-            let named = named_issuer(&ders[0], ders.len() - 1, names)?;
-            let key = named.spki_sha256;
-            (Issuer::Named(named), key)
+    if signer.is_none()
+        && let Some(catalog) = catalog
+    {
+        let candidates: BTreeSet<_> = catalog
+            .certificates
+            .values()
+            .filter(|c| c.subject == wanted)
+            .map(|c| c.spki_sha256)
+            .collect();
+        for key in candidates {
+            let Some(encoded) = catalog.keys.get(&key) else {
+                continue;
+            };
+            let Ok(der) = BASE64_STANDARD.decode(encoded) else {
+                continue;
+            };
+            let Ok(([], spki)) = SubjectPublicKeyInfo::from_der(&der) else {
+                continue;
+            };
+            if Id32::sha256(&der) == key && leaf.verify_signature(Some(&spki)).is_ok() {
+                let issuer = PreloadedIssuer {
+                    subject: wanted.clone(),
+                    spki_sha256: key,
+                };
+                signer = Some((Issuer::Preloaded(issuer), key));
+                break;
+            }
         }
-    };
+    }
+    let (issuer, issuer_spki_hash) = signer.ok_or_else(|| format!(
+        "could not verify the leaf signature with an issuer key for {wanted}. Add the issuer certificate after the leaf; the signature must use a supported algorithm"
+    ))?;
 
     let scts = end_entity
         .sct_log_timestamps()
@@ -260,53 +285,6 @@ fn check_input(
         scts,
     };
     Ok((issuer, input))
-}
-
-/// Finds the issuer of `first` by name in the mirror's issuer names, for when none of the
-/// `others` supplied with it is its issuer. A name that is not exactly one issuer's settles
-/// nothing, and the reason given says what would.
-///
-/// The match is as naive as it sounds, and best effort. The names are those of the issuers a
-/// mirror has data for, so a name that is one of theirs alone may still be shared with a key
-/// the mirror does not cover: 10 of one mirror's 1,067 names were, going by CCADB on
-/// 2026-11-28. A certificate from such a key is checked under the wrong one, and with no
-/// signature verified nothing here can tell. The page says how the issuer was found.
-fn named_issuer(
-    first: &CertificateDer<'_>,
-    others: usize,
-    names: Option<&IssuerNames>,
-) -> Result<NamedIssuer, Error> {
-    let wanted = X509Certificate::from_der(first)
-        .map(|(_, first)| first.issuer().to_string())
-        .unwrap_or_default();
-    let keys = names.map(|names| names.named(&wanted));
-    if let Some([key]) = keys.as_deref() {
-        return Ok(NamedIssuer {
-            subject: wanted,
-            spki_sha256: *key,
-        });
-    }
-
-    let missing = match others {
-        0 => "the issuer of the first certificate is missing",
-        _ => "none of the other certificates is the issuer of the first",
-    };
-    Err(match keys.as_deref() {
-        // A mirror that publishes no names has nowhere to look.
-        None if others == 0 => format!("{missing}: add the certificate of {wanted} after it"),
-        None => format!("{missing}, {wanted}"),
-        Some([]) => format!(
-            "{missing}, and this mirror's issuer names have none called {wanted}: add its \
-             certificate"
-        ),
-        // A CA can give a new key the name of an old one, and then a name cannot say which.
-        Some(keys) => format!(
-            "{missing}, and this mirror's issuer names have {} called {wanted}, each with a key \
-             of its own: add the certificate of the one that issued it",
-            keys.len()
-        ),
-    }
-    .into())
 }
 
 /// Why the first certificate is one that no check could say anything about, if it is.
@@ -624,7 +602,12 @@ pub(crate) mod tests {
         let chain = Chain::parse(&text.as_bytes()[..end], None).unwrap();
         assert_eq!(chain.certificates.len(), 1);
         assert!(chain.input.is_none());
-        assert!(chain.input_error.unwrap().contains("missing"));
+        assert!(
+            chain
+                .input_error
+                .unwrap()
+                .contains("Add the issuer certificate")
+        );
     }
 
     /// The two certificates of [`CHAIN`], each as PEM text.
@@ -684,68 +667,43 @@ pub(crate) mod tests {
         }
     }
 
-    /// A mirror's issuer names in which each of `keys` goes by the name of the CA in [`CHAIN`].
-    fn names_for(keys: &[Id32]) -> IssuerNames {
-        let subject = &Chain::parse(CHAIN, None).unwrap().certificates[1].subject;
-        let issuers = keys
-            .iter()
-            .map(|key| (format!("{key:?}"), json!({"subject": subject})));
-        let issuers = serde_json::Map::from_iter(issuers);
-        let names = json!({"generated_at": 0, "source": "a test", "issuers": issuers});
-        IssuerNames::parse(names.to_string().as_bytes()).unwrap()
-    }
-
     #[test]
-    fn a_certificate_alone_is_checked_under_the_issuer_the_mirror_names() {
-        let (leaf, _) = leaf_and_issuer();
-        let whole = Chain::parse(CHAIN, None).unwrap();
-        let issuer = &whole.certificates[1];
+    fn only_a_signing_key_can_resolve_a_leaf_without_its_issuer() {
+        let (leaf, issuer) = leaf_and_issuer();
+        let der = CertificateDer::from_pem_slice(issuer.as_bytes()).unwrap();
+        let (_, cert) = X509Certificate::from_der(&der).unwrap();
+        let key = Id32::sha256(cert.public_key().raw);
+        let fingerprint = Id32::sha256(&der);
+        let record = json!({"subject": cert.subject().to_string(), "issuer": "", "not_before": 0,
+            "not_after": 0, "spki_sha256": key});
+        let mut catalog: IntermediateCatalog = serde_json::from_value(json!({"bundles": {},
+            "certificates": {format!("{fingerprint:?}"): record}, "keys": {format!("{key:?}"): BASE64_STANDARD.encode(cert.public_key().raw)}})).unwrap();
+        let verified = Chain::parse(leaf.as_bytes(), Some(&catalog)).unwrap();
+        assert_eq!(verified.input, Chain::parse(CHAIN, None).unwrap().input);
+        assert_eq!(verified.preloaded_issuer.unwrap().spki_sha256, key);
 
-        // The mirror's names lead to the same inputs as the issuer's certificate does.
-        let names = names_for(&[issuer.spki_sha256]);
-        let alone = Chain::parse(leaf.as_bytes(), Some(&names)).unwrap();
-        assert_eq!(alone.input, whole.input);
-        assert_eq!(alone.input_error, None);
-        assert_eq!(alone.issuer_index, None);
-        let named = alone.named_issuer.unwrap();
-        assert_eq!(named.subject, issuer.subject);
-        assert_eq!(named.spki_sha256, issuer.spki_sha256);
-
-        // A certificate that is supplied is what a check goes by, whatever the names say.
-        let misnamed = names_for(&[Id32([9; 32])]);
-        let supplied = Chain::parse(CHAIN, Some(&misnamed)).unwrap();
-        assert_eq!(supplied.input, whole.input);
-        assert_eq!(supplied.issuer_index, Some(1));
-        assert_eq!(supplied.named_issuer, None);
-    }
-
-    #[test]
-    fn a_name_settles_the_issuer_only_when_it_is_one_issuers_alone() {
-        let (leaf, _) = leaf_and_issuer();
-        let wanted = &Chain::parse(CHAIN, None).unwrap().certificates[1].subject;
-        let refusal = |pem: &str, names: &IssuerNames| {
-            let chain = Chain::parse(pem.as_bytes(), Some(names)).unwrap();
-            assert!(chain.input.is_none() && chain.named_issuer.is_none());
-            chain.input_error.unwrap()
-        };
-
-        // Names for nobody the certificate has to do with.
-        let stranger = include_str!("../tests/data/self-issued.pem");
-        let (others, _) = IssuerNames::from_pem(stranger.as_bytes(), "a test", 0).unwrap();
-        for bundle in [leaf.to_string(), [leaf, "\n", stranger].concat()] {
-            let reason = refusal(&bundle, &others);
-            assert!(reason.contains("have none called"), "{reason}");
-            assert!(reason.contains(wanted.as_str()), "{reason}");
-        }
-
-        // Two keys under the one name: the certificate does not say which signed it.
-        let twice = names_for(&[Id32([8; 32]), Id32([9; 32])]);
-        let reason = refusal(leaf, &twice);
-        assert!(reason.contains("have 2 called"), "{reason}");
-
-        // What no check could speak to is turned away before any issuer is looked for.
-        let reason = refusal(stranger, &others);
-        assert!(reason.contains("self-issued"), "{reason}");
+        let leaf_der = CertificateDer::from_pem_slice(leaf.as_bytes()).unwrap();
+        let mut corrupted = leaf_der.to_vec();
+        *corrupted.last_mut().unwrap() ^= 1;
+        let changed = format!(
+            "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----",
+            BASE64_STANDARD.encode(corrupted)
+        );
+        assert!(
+            Chain::parse(changed.as_bytes(), Some(&catalog))
+                .unwrap()
+                .input
+                .is_none()
+        );
+        catalog
+            .keys
+            .insert(key, BASE64_STANDARD.encode(b"wrong key"));
+        assert!(
+            Chain::parse(leaf.as_bytes(), Some(&catalog))
+                .unwrap()
+                .input
+                .is_none()
+        );
     }
 
     #[test]

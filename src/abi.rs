@@ -119,3 +119,9 @@ fn install_panic_hook() {
         }));
     });
 }
+
+// This module only verifies signatures. Fail closed if a future operation requests randomness.
+getrandom::register_custom_getrandom!(no_randomness);
+fn no_randomness(_: &mut [u8]) -> Result<(), getrandom::Error> {
+    Err(getrandom::Error::UNSUPPORTED)
+}

@@ -32,7 +32,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 time = { version = "0.3", default-features = false, features = ["parsing"] }
-x509-parser = "0.18"
+x509-parser = { version = "0.18", features = ["verify"] }
+
+# ring uses no randomness for verification. Keep the standalone Wasm ABI free of JS glue.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.2", features = ["custom"] }
 
 [dev-dependencies]
 clubcard = { version = "0.3.4", features = ["builder"] }

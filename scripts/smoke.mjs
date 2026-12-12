@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { loadCore } from "../site/upki-web/core.js";
-import { Mirror } from "../site/upki-web/mirror.js";
+import { IntermediateMirror, Mirror } from "../site/upki-web/mirror.js";
 
 // The site as scripts/serve.py lays it out, which is how a deployment does.
 const site = new URL(process.argv[2] ?? "http://127.0.0.1:8080/");
@@ -43,6 +43,9 @@ const { names, error: namesError } = mirror.issuerNames;
 assert.equal(namesError, null);
 console.log(names ? `${names.issuers} issuer names from the site` : "no issuer names on this site");
 
+const intermediates = new IntermediateMirror(core, new URL("intermediates/", site), mirror.extra);
+const catalog = await intermediates.loadCatalog();
+
 // Example certificates are optional as well. Where the site keeps them, the mirror gives each
 // the verdict it is an example of, by the steps the page's check takes.
 await mirror.loadExamples();
@@ -59,12 +62,15 @@ for (const [wanted, pem] of Object.entries(mirror.examples)) {
   const { verdict } = core("aggregate", { statuses });
   assert.equal(verdict, wanted, `the mirror answers for the site's ${wanted} example as labelled`);
 
-  // A site that names its issuers checks the certificate alone under the same issuer key as
-  // its certificate gives. A site that does not needs the certificate.
+  // A leaf-only check needs an actual signing key in the preload.
   const leaf = pem.slice(0, pem.indexOf("-----END CERTIFICATE-----") + 25);
   const alone = core("parse_chain", {}, new TextEncoder().encode(leaf)).chain;
-  assert.deepEqual(alone.input, names ? chain.input : null, "a certificate alone finds its issuer by name");
-  assert.equal(alone.named_issuer?.spki_sha256, names ? chain.input.issuer_spki_hash : undefined);
+  const found = Object.values(catalog?.certificates ?? {}).some(
+    (cert) =>
+      cert.spki_sha256 === chain.input.issuer_spki_hash && cert.subject === chain.certificates[0].issuer,
+  );
+  assert.deepEqual(alone.input, found ? chain.input : null);
+  assert.equal(alone.preloaded_issuer?.spki_sha256, found ? chain.input.issuer_spki_hash : undefined);
 }
 const examples = Object.keys(mirror.examples);
 console.log(

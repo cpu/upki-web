@@ -9,6 +9,7 @@
       this page and ending in a slash. Use "./" if this page sits in that directory itself.
     -->
     <meta name="upki-mirror" content="revocation/" />
+    <meta name="upki-intermediates" content="intermediates/" />
     <!--
       The shield of upki's logo. It is drawn here rather than fetched, so that no browser asks the
       mirror for a favicon.ico it does not have.
@@ -211,9 +212,9 @@
               path, and upki checks revocation against its local cache.
             </p>
             <p>
-              For this web interface, no path is built and no signature is verified. The issuer is matched to
-              the leaf by subject name alone, whether its certificate is given or it is looked up among this
-              mirror's issuers.
+              This page identifies the signing key by verifying the leaf certificate’s signature with a
+              supplied issuer or a key from the mirror’s intermediate catalog. A revocation result does not
+              establish a trusted path, hostname match, or validity at the time of the check.
             </p>
             <p>
               Revocation checks are performed in-browser against this mirror's clubcard files, and not

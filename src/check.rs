@@ -251,12 +251,14 @@ fn check_input(
                 continue;
             };
             if Id32::sha256(&der) == key && leaf.verify_signature(Some(&spki)).is_ok() {
+                if signer.is_some() {
+                    return Err("multiple preloaded SPKI hashes verify the leaf signature. Add the issuer certificate after the leaf to choose its key".into());
+                }
                 let issuer = PreloadedIssuer {
                     subject: wanted.clone(),
                     spki_sha256: key,
                 };
                 signer = Some((Issuer::Preloaded(issuer), key));
-                break;
             }
         }
     }
@@ -674,15 +676,32 @@ pub(crate) mod tests {
         let (_, cert) = X509Certificate::from_der(&der).unwrap();
         let key = Id32::sha256(cert.public_key().raw);
         let fingerprint = Id32::sha256(&der);
-        let record = json!({"subject": cert.subject().to_string(), "issuer": "", "not_before": 0,
-            "not_after": 0, "spki_sha256": key});
-        let mut catalog: IntermediateCatalog = serde_json::from_value(json!({"bundles": {},
-            "certificates": {format!("{fingerprint:?}"): record}, "keys": {format!("{key:?}"): BASE64_STANDARD.encode(cert.public_key().raw)}})).unwrap();
+        let leaf_der = CertificateDer::from_pem_slice(leaf.as_bytes()).unwrap();
+        let (_, other) = X509Certificate::from_der(&leaf_der).unwrap();
+        let other_key = Id32::sha256(other.public_key().raw);
+        let record = |key| {
+            json!({
+                "subject": cert.subject().to_string(), "issuer": "", "not_before": 0,
+                "not_after": 0, "spki_sha256": key
+            })
+        };
+        // A second, different key with the same subject cannot establish the signer.
+        let mut catalog: IntermediateCatalog = serde_json::from_value(json!({
+            "bundles": {},
+            "certificates": {
+                format!("{fingerprint:?}"): record(key),
+                format!("{:?}", Id32::sha256(&leaf_der)): record(other_key)
+            },
+            "keys": {
+                format!("{key:?}"): BASE64_STANDARD.encode(cert.public_key().raw),
+                format!("{other_key:?}"): BASE64_STANDARD.encode(other.public_key().raw)
+            }
+        }))
+        .unwrap();
         let verified = Chain::parse(leaf.as_bytes(), Some(&catalog)).unwrap();
         assert_eq!(verified.input, Chain::parse(CHAIN, None).unwrap().input);
         assert_eq!(verified.preloaded_issuer.unwrap().spki_sha256, key);
 
-        let leaf_der = CertificateDer::from_pem_slice(leaf.as_bytes()).unwrap();
         let mut corrupted = leaf_der.to_vec();
         *corrupted.last_mut().unwrap() ^= 1;
         let changed = format!(

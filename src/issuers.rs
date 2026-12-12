@@ -1,7 +1,7 @@
 //! Names for the issuers that filter files identify only by a hash.
 //!
 //! A filter file knows an issuer as the SHA-256 of its `SubjectPublicKeyInfo`, and nothing in
-//! a mirror says who that is. The `upki-web-extra` tool works the names out from CA
+//! a clubcard says who that is. The `upki-web-extra` tool works the names out from CA
 //! certificates and writes them as the [`IssuerNames`] document defined here, which a site
 //! may serve beside the page's scripts. Without it the page shows bare hashes.
 

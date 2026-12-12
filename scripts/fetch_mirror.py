@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copies a upki revocation mirror into a local directory, for developing against.
+"""Copies the upki revocation and optional intermediate datasets for development.
 
 Downloads manifest.json and every file it lists, checking each against the manifest's SHA-256.
 Run it again whenever the copy should be brought up to date: files already present and intact

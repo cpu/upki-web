@@ -2,8 +2,7 @@
 """Serves the landing page and a mirror directory the way a site would.
 
 The site directory is the root, so index.html and the page's scripts are where a deployment
-has them, and the mirror directory appears under /revocation/, where index.html says to look
-for it. Nothing is cached, so a reload always shows the current sources.
+has them, and the data directories appear under /revocation/ and /intermediates/. Nothing is cached, so a reload always shows the current sources.
 """
 
 import argparse

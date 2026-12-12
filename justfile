@@ -42,11 +42,11 @@ fetch-mirror *args:
     # The extra data is optional, so a source of it being down does not fail the copy.
     -just extra
 
-# Fetch the optional extra data the page can use (CT log names, issuer names, example certificates) for ./mirror
+# Build the intermediate catalog and refresh issuer names, CT log names and examples
 extra:
     cargo run --quiet --package upki-web-extra -- mirror site/upki-web/extra
 
-# Serve the page at http://127.0.0.1:8080/, with ./mirror under /revocation/
+# Serve the page and its local revocation and intermediate datasets
 dev port="8080": build
     @test -f mirror/manifest.json || just fetch-mirror
     python3 scripts/serve.py --port {{port}}

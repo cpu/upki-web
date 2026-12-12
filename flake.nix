@@ -1,5 +1,5 @@
 {
-  description = "A landing page for upki revocation mirrors";
+  description = "A landing page for upki data mirrors";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -51,7 +51,7 @@
             just --no-deps install "$out" ${pkgs.lib.escapeShellArg mirror} ${pkgs.lib.escapeShellArg intermediates}
             runHook postInstall
           '';
-          meta.description = "A landing page for upki revocation mirrors, as static files";
+          meta.description = "A landing page for upki data mirrors, as static files";
         }) { mirror = "revocation/"; intermediates = "intermediates/"; };
 
         # The tool that fetches the page's optional extra data, to run from a timer.

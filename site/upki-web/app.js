@@ -26,6 +26,7 @@ import {
   scroller,
   seal,
   shortId,
+  statusPlate,
   table,
   tally,
   tiles,
@@ -34,6 +35,7 @@ import {
   utc,
   utcDate,
 } from "./format.js";
+import { IntermediatePage } from "./intermediates.js";
 import { IntermediateMirror, Mirror } from "./mirror.js";
 
 const state = {
@@ -96,25 +98,112 @@ async function main() {
   const setting = document.querySelector('meta[name="upki-mirror"]')?.content || "./";
   const base = new URL(setting.endsWith("/") ? setting : `${setting}/`, document.baseURI);
   fill("mirror-url", String(base));
-  const status = (text) => fill("load-status", text);
+  const onIntermediates = () => location.hash.split("/")[0] === "#intermediates";
+  let page;
+  let revocationLoad;
+  let available = false;
+  let active = null;
 
+  function selectDataset() {
+    const dataset = onIntermediates() ? "intermediates" : "revocation";
+    if (active === dataset) return;
+    active = dataset;
+    const title = onIntermediates() ? "Intermediates mirror" : "Revocation mirror";
+    document.title = "upki " + title;
+    fill("dataset-title", title);
+    for (const element of document.querySelectorAll("[data-dataset]")) {
+      element.hidden = element.dataset.dataset !== dataset;
+    }
+    document.getElementById("dataset-nav").hidden = !available && !onIntermediates();
+    for (const link of document.querySelectorAll("#dataset-nav a")) {
+      if (link.hash === "#" + dataset) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    if (!onIntermediates() && state.overview) renderCoverage();
+  }
+
+  async function route() {
+    const hash = location.hash;
+    selectDataset();
+    if (hash === "#intermediates" || hash === "#revocation") window.scrollTo(0, 0);
+    if (onIntermediates()) {
+      if (!page) return;
+      await page.show(hash);
+    } else if (state.mirror) {
+      await (revocationLoad ??= loadRevocation());
+      if (location.hash !== hash || !state.overview) return;
+      followHash();
+    }
+    if (hash && location.hash === hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }
+  selectDataset();
   try {
     const core = await loadCore(new URL("upki_web.wasm", import.meta.url));
     fill("version", ` ${core("version")}`);
-    // Extra data sits beside these scripts, wherever the site put them.
     state.mirror = new Mirror(core, base, new URL("extra/", import.meta.url));
-    const intermediateBase = document.querySelector('meta[name="upki-intermediates"]')?.content;
-    if (intermediateBase) {
-      state.intermediates = new IntermediateMirror(
-        core,
-        new URL(intermediateBase, document.baseURI),
-        state.mirror.extra,
+    const setting = document.querySelector('meta[name="upki-intermediates"]')?.content;
+    if (setting) {
+      const url = new URL(setting.endsWith("/") ? setting : setting + "/", document.baseURI);
+      fill("intermediate-url", url.href);
+      state.intermediates = new IntermediateMirror(core, url, state.mirror.extra);
+      page = new IntermediatePage(state.intermediates);
+      renderUse("intermediates", url, "intermediate-use");
+      // Probe only the manifest. The larger catalog is needed when browsing or checking a leaf.
+      state.intermediates
+        .loadManifest()
+        .then((manifest) => {
+          available = !!manifest;
+          document.getElementById("dataset-nav").hidden = !available && !onIntermediates();
+        })
+        .catch(() => {
+          // A failed request is worth showing on its own tab.
+          available = true;
+          document.getElementById("dataset-nav").hidden = false;
+        });
+    } else {
+      fill(
+        "intermediate-status",
+        statusPlate("failed"),
+        h("p", {}, "This site has no intermediate mirror configured."),
       );
     }
-    await state.mirror.loadManifest();
+  } catch (error) {
+    renderFailure(error);
+    fill("intermediate-status", statusPlate("failed"), h("p", { role: "alert" }, error.message));
+    fill("load-status", "");
+  }
+
+  // The timeline is drawn to fit, so it is drawn again when what it must fit changes.
+  let resized = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resized);
+    resized = setTimeout(() => {
+      if (state.overview && !onIntermediates()) renderCoverage();
+    }, 150);
+  });
+  window.addEventListener("hashchange", route);
+  // Following a link to the item already named in the URL changes nothing, so no
+  // `hashchange` fires. Reopen it anyway: it may have been closed since.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[href^='#log/'], a[href^='#file/'], a[href^='#coverage/']");
+    if (link?.getAttribute("href") === location.hash) route();
+  });
+  route();
+}
+
+function loadRevocationManifest() {
+  return (state.revocationManifest ??= state.mirror.loadManifest().catch((error) => {
+    state.revocationManifest = null;
+    throw error;
+  }));
+}
+
+async function loadRevocation() {
+  const status = (text) => fill("load-status", text);
+  try {
+    await loadRevocationManifest();
     if (state.mirror.files.length === 0) throw new Error("manifest.json lists no files");
     refresh();
-
     const logList = state.mirror.loadLogList();
     state.mirror.loadIssuerNames().then(renderSources);
     await state.mirror.loadHeads((done, total) => status(`Reading coverage: ${done} of ${total} files…`));
@@ -124,35 +213,18 @@ async function main() {
     await logList;
     refresh();
     status("");
+    setUpCheck();
   } catch (error) {
-    console.error(error);
     status("");
     renderFailure(error);
-    return;
   }
-
-  setUpCheck();
-  // The timeline is drawn to fit, so it is drawn again when what it must fit changes.
-  let resized = null;
-  window.addEventListener("resize", () => {
-    clearTimeout(resized);
-    resized = setTimeout(renderCoverage, 150);
-  });
-  window.addEventListener("hashchange", followHash);
-  // Following a link to the item already named in the URL changes nothing, so no
-  // `hashchange` fires. Reopen it anyway: it may have been closed since.
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest?.("a[href^='#log/'], a[href^='#file/'], a[href^='#coverage/']");
-    if (link?.getAttribute("href") === location.hash) followHash();
-  });
-  followHash();
 }
 
 /** Recomputes the overview from whatever has loaded and redraws everything derived from it. */
 function refresh() {
   state.overview = state.mirror.overview();
   renderStatus();
-  renderUse();
+  renderUse("revocation", state.mirror.base, "use-body");
   renderCoverageControls();
   renderCoverage();
   renderLogsBreakdown();
@@ -337,29 +409,6 @@ function select(label, object, key, options, onchange) {
 // Status
 
 /**
- * The mirror's state, in a few words. When it last synced is said as the manifest has it,
- * and never as "up to date": whether its source has published since is not something a
- * mirror can show.
- */
-const HEADLINE = {
-  synced: (age) => `Synced ${age}`,
-  lapsed: (age) => `Last synced ${age}`,
-  partial: () => "Partly unreadable",
-  unreadable: () => "Unreadable",
-  failed: () => "Unavailable",
-};
-
-/** The status section's first line: the mirror's state, under a seal. `synced` is how long ago it last synced. */
-function statusPlate(status, synced) {
-  return h(
-    "p",
-    { class: `headline ${status}` },
-    seal(status === "synced" ? "tick" : "bang"),
-    h("strong", {}, HEADLINE[status](synced)),
-  );
-}
-
-/**
  * Says that the mirror could not be loaded. Without a manifest there is no mirror to describe,
  * so the sections that would describe one are put away: see `.no-mirror` in the stylesheet.
  */
@@ -404,7 +453,7 @@ function renderStatus() {
 
   fill(
     "status-body",
-    statusPlate(status, ago(Math.max(0, manifest.age_ms))),
+    statusPlate(status, manifest.age_ms),
     more && h("p", {}, more),
     tiles([
       [
@@ -1981,11 +2030,10 @@ const VERDICT = {
 
 const UPSTREAM = "https://github.com/rustls/upki";
 
-function renderUse() {
-  const base = String(state.mirror.base);
-  const config = `[revocation]\nfetch-url = "${base}"\n`;
+function renderUse(dataset, base, target) {
+  const config = `[${dataset}]\nfetch-url = "${base}"\n`;
   fill(
-    "use-body",
+    target,
     h(
       "p",
       {},
@@ -2000,6 +2048,8 @@ function renderUse() {
       h("code", {}, "fetch-url"),
       " in its configuration file:",
     ),
+    dataset === "intermediates" &&
+      h("p", {}, "Intermediate preloading is opt-in and requires upki 1.0.5 or later."),
     h(
       "div",
       { class: "snippet" },
@@ -2032,7 +2082,7 @@ function renderUse() {
       h("a", { href: `${UPSTREAM}/tree/main/admin/systemd` }, "systemd timer"),
       " that runs ",
       h("code", {}, "upki fetch"),
-      " every couple of hours. Each run syncs this mirror's contents to the local revocation cache.",
+      ` every couple of hours. Each run syncs this mirror's contents to the local ${dataset} cache.`,
     ),
   );
 }

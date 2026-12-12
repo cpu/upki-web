@@ -22,8 +22,8 @@ const STALL_SLACK: i64 = 12 * HOUR;
 /// The merge delay assumed for a log the log list does not describe: the longest CT policy
 /// allows.
 const DEFAULT_MMD: i64 = 24 * HOUR;
-/// The spacing assumed between filters when a mirror has too few to measure it.
-const DEFAULT_STEP: i64 = 12 * HOUR;
+/// The interval used to judge a manifest when publication cadence cannot be measured.
+pub(crate) const DEFAULT_SYNC_INTERVAL_MS: i64 = 12 * HOUR;
 /// How many of the newest files may leave a trailing log's coverage where it was before the
 /// log counts as stalled rather than lagging.
 const STALL_FILES: usize = 3;
@@ -220,7 +220,7 @@ fn freshness(
     now: Ms,
 ) -> Freshness {
     let age = watermark.map(|watermark| now.since(watermark));
-    let step = median_step.unwrap_or(DEFAULT_STEP);
+    let step = median_step.unwrap_or(DEFAULT_SYNC_INTERVAL_MS);
     Freshness {
         status: if now.since(manifest.generated_at()) <= step {
             SyncStatus::Synced

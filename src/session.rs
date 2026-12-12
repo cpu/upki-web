@@ -63,8 +63,11 @@ impl Session {
         let result = match op {
             "load_intermediate_manifest" => {
                 let manifest = intermediates::manifest(blob)?;
-                let result =
-                    json!({"generated_at_ms": manifest.generated_at(), "files": manifest.files});
+                let result = json!({
+                    "generated_at_ms": manifest.generated_at(),
+                    "sync_interval_ms": overview::DEFAULT_SYNC_INTERVAL_MS,
+                    "files": manifest.files,
+                });
                 self.intermediate_manifest = Some(manifest);
                 self.catalog = None;
                 result

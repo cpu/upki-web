@@ -148,16 +148,26 @@
             <text class="wordmark" x="117.77" y="47.24" text-anchor="end">upki</text>
           </svg>
         </a>
-        <h1><span class="spoken">upki</span> Revocation mirror</h1>
-        <p class="lede">
+        <h1><span class="spoken">upki</span> <span id="dataset-title">Revocation mirror</span></h1>
+        <p class="lede" data-dataset="revocation">
           Certificate revocation data for <a href="https://github.com/rustls/upki">upki</a>, served from
           <code id="mirror-url"></code>. <span id="load-status" role="status">Loading…</span>
+        </p>
+        <p class="lede" data-dataset="intermediates" hidden>
+          Intermediate CA certificates for <a href="https://github.com/rustls/upki">upki</a>, served from
+          <code id="intermediate-url"></code>.
         </p>
       </div>
     </header>
 
-    <nav aria-label="Sections">
+    <nav class="datasets" id="dataset-nav" aria-label="Datasets">
       <div class="wrap">
+        <a href="#revocation" aria-current="page">Revocation</a>
+        <a href="#intermediates">Intermediates</a>
+      </div>
+    </nav>
+    <nav aria-label="Sections">
+      <div class="wrap" data-dataset="revocation">
         <a href="#status">Status</a>
         <a href="#use">Use</a>
         <a href="#check">Check</a>
@@ -165,9 +175,14 @@
         <a href="#logs">CT logs</a>
         <a href="#files">Files</a>
       </div>
+      <div class="wrap" data-dataset="intermediates" hidden>
+        <a href="#intermediates">Status</a>
+        <a href="#intermediates/use">Use</a>
+        <a href="#intermediates/bundles">PEM bundles</a>
+      </div>
     </nav>
 
-    <main>
+    <main data-dataset="revocation">
       <section class="band deep" id="status" aria-labelledby="status-heading">
         <div class="wrap">
           <h2 id="status-heading"><a href="#status">Mirror Status</a></h2>
@@ -279,11 +294,39 @@
       </section>
     </main>
 
+    <main data-dataset="intermediates" hidden>
+      <section class="band deep" aria-labelledby="intermediate-status-heading">
+        <div class="wrap">
+          <h2 id="intermediate-status-heading"><a href="#intermediates">Mirror Status</a></h2>
+          <div id="intermediate-status" role="status">Loading…</div>
+        </div>
+      </section>
+      <section class="band tint" id="intermediates/use">
+        <div class="wrap">
+          <h2><a href="#intermediates/use">Use this mirror</a></h2>
+          <div id="intermediate-use"></div>
+        </div>
+      </section>
+      <section class="band" id="intermediates/bundles">
+        <div class="wrap">
+          <h2><a href="#intermediates/bundles">PEM bundles</a></h2>
+          <p>
+            Each bundle contains the certificates whose SHA-256 fingerprint starts with its two hex digits.
+          </p>
+          <div id="intermediate-bundles"></div>
+        </div>
+      </section>
+    </main>
+
     <footer class="band tint">
       <section class="wrap" aria-labelledby="about-heading">
         <h2 id="about-heading">About this page</h2>
-        <div id="sources"></div>
-        <p>
+        <p data-dataset="intermediates" hidden>
+          This mirror publishes intermediate certificates using the Mozilla root program
+          <a href="https://www.ccadb.org/resources">CCADB report</a>.
+        </p>
+        <div id="sources" data-dataset="revocation"></div>
+        <p data-dataset="revocation">
           <a href="https://github.com/rustls/upki/blob/main/FAQ.md">Learn more about upki</a> in its FAQ. File
           formats and the check procedure are specified in
           <a href="https://c2sp.org/upki-revocation">c2sp.org/upki-revocation</a>. Clubcards are described in

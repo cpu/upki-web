@@ -200,6 +200,31 @@ nav a:focus-visible {
   color: var(--blue);
   text-decoration: underline;
 }
+[hidden] {
+  display: none !important;
+}
+nav.datasets {
+  position: static;
+  background: var(--panel);
+}
+nav.datasets .wrap {
+  gap: 24px;
+  justify-content: flex-start;
+}
+.datasets a[aria-current="page"] {
+  color: var(--logo);
+  border-bottom: 3px solid var(--blue);
+}
+.pem-bundles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 6px 14px;
+  padding: 0;
+  list-style: none;
+}
+.pem-bundles small {
+  color: var(--mute);
+}
 /* A phone has room for every section only with them spread across it. */
 @media (max-width: 640px) {
   nav .wrap {
@@ -222,8 +247,8 @@ nav a:focus-visible {
 }
 
 /* With no mirror to describe, the sections that would describe one are put away. */
-.no-mirror main > section:not(#status),
-.no-mirror nav a:not([href="#status"]) {
+.no-mirror main[data-dataset="revocation"] > section:not(#status),
+.no-mirror nav [data-dataset="revocation"] a:not([href="#status"]) {
   display: none;
 }
 

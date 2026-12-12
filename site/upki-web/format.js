@@ -117,6 +117,29 @@ export function ago(ms) {
   return ms >= 0 ? `${duration(ms)} ago` : `in ${duration(ms)}`;
 }
 
+/**
+ * The mirror's state, in a few words. When it last synced is said as the manifest has it,
+ * and never as "up to date": whether its source has published since is not something a
+ * mirror can show.
+ */
+const HEADLINE = {
+  synced: (age) => `Synced ${age}`,
+  lapsed: (age) => `Last synced ${age}`,
+  partial: () => "Partly unreadable",
+  unreadable: () => "Unreadable",
+  failed: () => "Unavailable",
+};
+
+/** The status section's first line: the mirror's state, under a seal. */
+export function statusPlate(status, ageMs) {
+  return h(
+    "p",
+    { class: `headline ${status}` },
+    seal(status === "synced" ? "tick" : "bang"),
+    h("strong", {}, HEADLINE[status](ageMs == null ? "" : ago(Math.max(0, ageMs)))),
+  );
+}
+
 /** `203 kB`, `22.6 MB` */
 export function bytes(count) {
   if (count < 1000) return `${count} B`;
